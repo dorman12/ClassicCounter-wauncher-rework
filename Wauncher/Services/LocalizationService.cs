@@ -143,7 +143,26 @@ namespace Wauncher.Services
             ["CustomFontChooseBtn"] = "📁 Choose Font File (.ttf, .otf, .swf)...",
             ["CustomFontResetBtn"] = "Reset to Default",
             ["CustomFontSuccess"] = "✓ Font successfully installed into the game!",
-            ["CustomFontResetSuccess"] = "✓ Font reset to original Stratum2."
+            ["CustomFontResetSuccess"] = "✓ Font reset to original Stratum2.",
+
+            // Custom Game Backgrounds
+            ["MenuBackgroundTitle"] = "Main Menu Background",
+            ["MenuBackgroundSub"] = "Custom wallpaper for the main menu (background.swf)",
+            ["ChooseMenuBackgroundBtn"] = "Choose Art...",
+            ["ResetMenuBackgroundBtn"] = "Reset",
+            ["MenuBackgroundDefault"] = "Default (CS:GO)",
+            ["MenuBackgroundCustom"] = "Custom Art Installed",
+            ["MenuBackgroundSuccess"] = "✓ Main menu background updated successfully!",
+            ["MenuBackgroundResetSuccess"] = "✓ Restored default main menu background.",
+
+            ["LoadingBackgroundTitle"] = "Loading Screen Background",
+            ["LoadingBackgroundSub"] = "Custom wallpaper for map loading (loading.swf)",
+            ["ChooseLoadingBackgroundBtn"] = "Choose Art...",
+            ["ResetLoadingBackgroundBtn"] = "Reset",
+            ["LoadingBackgroundDefault"] = "Default (CS:GO)",
+            ["LoadingBackgroundCustom"] = "Custom Art Installed",
+            ["LoadingBackgroundSuccess"] = "✓ Loading screen background updated successfully!",
+            ["LoadingBackgroundResetSuccess"] = "✓ Restored default loading screen background."
         };
 
         private readonly Dictionary<string, string> _ru = new(StringComparer.OrdinalIgnoreCase)
@@ -275,7 +294,26 @@ namespace Wauncher.Services
             ["CustomFontChooseBtn"] = "📁 Выбрать файл шрифта (.ttf, .otf, .swf)...",
             ["CustomFontResetBtn"] = "Сбросить на стандартный",
             ["CustomFontSuccess"] = "✓ Шрифт успешно установлен в игру!",
-            ["CustomFontResetSuccess"] = "✓ Шрифт сброшен на стандартный (Stratum2)."
+            ["CustomFontResetSuccess"] = "✓ Шрифт сброшен на стандартный (Stratum2).",
+
+            // Custom Game Backgrounds
+            ["MenuBackgroundTitle"] = "Фон главного меню",
+            ["MenuBackgroundSub"] = "Кастомный арт для главного меню игры (background.swf)",
+            ["ChooseMenuBackgroundBtn"] = "Выбрать арт...",
+            ["ResetMenuBackgroundBtn"] = "Сбросить",
+            ["MenuBackgroundDefault"] = "По умолчанию (CS:GO)",
+            ["MenuBackgroundCustom"] = "Установлен свой арт",
+            ["MenuBackgroundSuccess"] = "✓ Фон главного меню успешно обновлен!",
+            ["MenuBackgroundResetSuccess"] = "✓ Восстановлен стандартный фон меню.",
+
+            ["LoadingBackgroundTitle"] = "Фон экрана загрузки",
+            ["LoadingBackgroundSub"] = "Кастомный арт для экрана загрузки карты (loading.swf)",
+            ["ChooseLoadingBackgroundBtn"] = "Выбрать арт...",
+            ["ResetLoadingBackgroundBtn"] = "Сбросить",
+            ["LoadingBackgroundDefault"] = "По умолчанию (CS:GO)",
+            ["LoadingBackgroundCustom"] = "Установлен свой арт",
+            ["LoadingBackgroundSuccess"] = "✓ Фон экрана загрузки успешно обновлен!",
+            ["LoadingBackgroundResetSuccess"] = "✓ Восстановлен стандартный экран загрузки."
         };
 
         public string this[string key] => Get(key);

@@ -206,6 +206,34 @@
 
             <Rectangle Height="1" Fill="{DynamicResource AppDivider}" />
 
+            <!-- Custom Game Menu Background -->
+            <Grid ColumnDefinitions="*,Auto" MinHeight="46">
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                    <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AppPrimaryText}" Text="{DynamicResource Loc_MenuBackgroundTitle}" />
+                    <TextBlock x:Name="MenuBackgroundStatusText" FontSize="11" Foreground="{DynamicResource AppMutedText}" Text="{Binding MenuBackgroundDisplay}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="340" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button x:Name="ChooseMenuBackgroundButton" Classes="compactActionBtn" Click="ChooseMenuBackgroundButton_Click" Content="{DynamicResource Loc_ChooseMenuBackgroundBtn}" MinWidth="110" />
+                    <Button x:Name="ResetMenuBackgroundButton" Classes="compactActionBtn danger" Click="ResetMenuBackgroundButton_Click" Content="{DynamicResource Loc_ResetMenuBackgroundBtn}" MinWidth="75" />
+                </StackPanel>
+            </Grid>
+
+            <Rectangle Height="1" Fill="{DynamicResource AppDivider}" />
+
+            <!-- Custom Game Loading Screen Background -->
+            <Grid ColumnDefinitions="*,Auto" MinHeight="46">
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                    <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AppPrimaryText}" Text="{DynamicResource Loc_LoadingBackgroundTitle}" />
+                    <TextBlock x:Name="LoadingBackgroundStatusText" FontSize="11" Foreground="{DynamicResource AppMutedText}" Text="{Binding LoadingBackgroundDisplay}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="340" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button x:Name="ChooseLoadingBackgroundButton" Classes="compactActionBtn" Click="ChooseLoadingBackgroundButton_Click" Content="{DynamicResource Loc_ChooseLoadingBackgroundBtn}" MinWidth="110" />
+                    <Button x:Name="ResetLoadingBackgroundButton" Classes="compactActionBtn danger" Click="ResetLoadingBackgroundButton_Click" Content="{DynamicResource Loc_ResetLoadingBackgroundBtn}" MinWidth="75" />
+                </StackPanel>
+            </Grid>
+
+            <Rectangle Height="1" Fill="{DynamicResource AppDivider}" />
+
             <!-- Background Music Folder Selection -->
             <Grid ColumnDefinitions="*,Auto" MinHeight="44">
                 <StackPanel Grid.Column="0" VerticalAlignment="Center">

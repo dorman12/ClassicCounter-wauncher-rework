@@ -87,6 +87,28 @@ namespace Wauncher.ViewModels
         public string CustomFontDisplay =>
             Services.CustomFontService.GetCurrentFontDisplayName(CustomFontName);
 
+        [ObservableProperty]
+        private string _menuBackgroundName = string.Empty;
+
+        [ObservableProperty]
+        private string _loadingBackgroundName = string.Empty;
+
+        public string MenuBackgroundDisplay =>
+            Services.CustomBackgroundService.IsMenuBackgroundCustom()
+                ? (!string.IsNullOrEmpty(MenuBackgroundName) ? MenuBackgroundName : (Language == "en" ? "Custom Art Installed" : "Установлен свой арт"))
+                : (Language == "en" ? "Default (CS:GO)" : "По умолчанию (CS:GO)");
+
+        public string LoadingBackgroundDisplay =>
+            Services.CustomBackgroundService.IsLoadingBackgroundCustom()
+                ? (!string.IsNullOrEmpty(LoadingBackgroundName) ? LoadingBackgroundName : (Language == "en" ? "Custom Art Installed" : "Установлен свой арт"))
+                : (Language == "en" ? "Default (CS:GO)" : "По умолчанию (CS:GO)");
+
+        public void RefreshBackgroundDisplays()
+        {
+            OnPropertyChanged(nameof(MenuBackgroundDisplay));
+            OnPropertyChanged(nameof(LoadingBackgroundDisplay));
+        }
+
         private bool _isLoading;
 
         public SettingsWindowViewModel()
@@ -102,6 +124,7 @@ namespace Wauncher.ViewModels
             Language = value ? "en" : "ru";
             Services.LocalizationService.Instance.SetLanguage(Language);
             OnPropertyChanged(nameof(MusicFolderDisplay));
+            RefreshBackgroundDisplays();
             Save();
         }
 
@@ -186,6 +209,12 @@ namespace Wauncher.ViewModels
                         case "CustomFontPath":
                             CustomFontPath = value.Trim();
                             break;
+                        case "MenuBackgroundName":
+                            MenuBackgroundName = value.Trim();
+                            break;
+                        case "LoadingBackgroundName":
+                            LoadingBackgroundName = value.Trim();
+                            break;
                     }
                 }
             }
@@ -218,6 +247,8 @@ namespace Wauncher.ViewModels
                     l.StartsWith("CustomFontEnabled=") ||
                     l.StartsWith("CustomFontName=") ||
                     l.StartsWith("CustomFontPath=") ||
+                    l.StartsWith("MenuBackgroundName=") ||
+                    l.StartsWith("LoadingBackgroundName=") ||
                     l.StartsWith("LaunchOptions="));
 
                 lines.Add($"DiscordRpc={DiscordRpc.ToString().ToLower()}");
@@ -242,6 +273,8 @@ namespace Wauncher.ViewModels
                 lines.Add($"CustomFontEnabled={CustomFontEnabled.ToString().ToLower()}");
                 lines.Add($"CustomFontName={CustomFontName}");
                 lines.Add($"CustomFontPath={CustomFontPath}");
+                lines.Add($"MenuBackgroundName={MenuBackgroundName}");
+                lines.Add($"LoadingBackgroundName={LoadingBackgroundName}");
 
                 File.WriteAllLines(path, lines);
             }

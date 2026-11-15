@@ -34,6 +34,8 @@ namespace Wauncher.Views.Controls
             UpdateLanguageButtons();
             UpdateGameDirectoryStatus();
             UpdateNoscopeStatus();
+            UpdateFontStatus();
+            UpdateBackgroundStatuses();
         }
 
         private void LangRu_Click(object? sender, RoutedEventArgs e)
@@ -43,6 +45,7 @@ namespace Wauncher.Views.Controls
                 vm.Language = "ru";
                 UpdateLanguageButtons();
                 UpdateNoscopeStatus();
+                UpdateBackgroundStatuses();
             }
         }
 
@@ -53,6 +56,7 @@ namespace Wauncher.Views.Controls
                 vm.Language = "en";
                 UpdateLanguageButtons();
                 UpdateNoscopeStatus();
+                UpdateBackgroundStatuses();
             }
         }
 
@@ -135,6 +139,7 @@ namespace Wauncher.Views.Controls
             UpdateGameDirectoryStatus();
             UpdateNoscopeStatus();
             UpdateFontStatus();
+            UpdateBackgroundStatuses();
             await RefreshSteamButtonStateAsync();
         }
 
@@ -149,6 +154,155 @@ namespace Wauncher.Views.Controls
                 }
             }
             catch { }
+        }
+
+        private void UpdateBackgroundStatuses()
+        {
+            try
+            {
+                CustomBackgroundService.EnsureMenuBackup();
+                CustomBackgroundService.EnsureLoadingBackup();
+
+                if (DataContext is SettingsWindowViewModel vm)
+                {
+                    vm.RefreshBackgroundDisplays();
+                    if (this.FindControl<TextBlock>("MenuBackgroundStatusText") is TextBlock menuText)
+                    {
+                        menuText.Text = vm.MenuBackgroundDisplay;
+                    }
+                    if (this.FindControl<TextBlock>("LoadingBackgroundStatusText") is TextBlock loadText)
+                    {
+                        loadText.Text = vm.LoadingBackgroundDisplay;
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private async void ChooseMenuBackgroundButton_Click(object? sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var topLevel = TopLevel.GetTopLevel(this);
+                if (topLevel?.StorageProvider == null) return;
+
+                var files = await topLevel.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+                {
+                    Title = "Выберите фоновое изображение для меню игры",
+                    AllowMultiple = false,
+                    FileTypeFilter = new[]
+                    {
+                        new Avalonia.Platform.Storage.FilePickerFileType("Изображения (*.png, *.jpg, *.jpeg, *.webp, *.bmp)")
+                        {
+                            Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp" }
+                        }
+                    }
+                });
+
+                if (files.Count > 0)
+                {
+                    string path = files[0].Path.LocalPath;
+                    var result = CustomBackgroundService.InstallMenuBackground(path);
+                    if (result.Success)
+                    {
+                        if (DataContext is SettingsWindowViewModel vm)
+                        {
+                            vm.MenuBackgroundName = Path.GetFileName(path);
+                            vm.Save();
+                        }
+                        UpdateBackgroundStatuses();
+                    }
+                    else
+                    {
+                        ConsoleManager.ShowError(result.Message);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                ConsoleManager.ShowError($"Ошибка выбора фона: {ex.Message}");
+            }
+        }
+
+        private void ResetMenuBackgroundButton_Click(object? sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var res = CustomBackgroundService.ResetMenuBackground();
+                if (DataContext is SettingsWindowViewModel vm)
+                {
+                    vm.MenuBackgroundName = string.Empty;
+                    vm.Save();
+                }
+                UpdateBackgroundStatuses();
+            }
+            catch (Exception ex)
+            {
+                ConsoleManager.ShowError($"Ошибка сброса фона: {ex.Message}");
+            }
+        }
+
+        private async void ChooseLoadingBackgroundButton_Click(object? sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var topLevel = TopLevel.GetTopLevel(this);
+                if (topLevel?.StorageProvider == null) return;
+
+                var files = await topLevel.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+                {
+                    Title = "Выберите фоновое изображение для экрана загрузки",
+                    AllowMultiple = false,
+                    FileTypeFilter = new[]
+                    {
+                        new Avalonia.Platform.Storage.FilePickerFileType("Изображения (*.png, *.jpg, *.jpeg, *.webp, *.bmp)")
+                        {
+                            Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp" }
+                        }
+                    }
+                });
+
+                if (files.Count > 0)
+                {
+                    string path = files[0].Path.LocalPath;
+                    var result = CustomBackgroundService.InstallLoadingBackground(path);
+                    if (result.Success)
+                    {
+                        if (DataContext is SettingsWindowViewModel vm)
+                        {
+                            vm.LoadingBackgroundName = Path.GetFileName(path);
+                            vm.Save();
+                        }
+                        UpdateBackgroundStatuses();
+                    }
+                    else
+                    {
+                        ConsoleManager.ShowError(result.Message);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                ConsoleManager.ShowError($"Ошибка выбора фона: {ex.Message}");
+            }
+        }
+
+        private void ResetLoadingBackgroundButton_Click(object? sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var res = CustomBackgroundService.ResetLoadingBackground();
+                if (DataContext is SettingsWindowViewModel vm)
+                {
+                    vm.LoadingBackgroundName = string.Empty;
+                    vm.Save();
+                }
+                UpdateBackgroundStatuses();
+            }
+            catch (Exception ex)
+            {
+                ConsoleManager.ShowError($"Ошибка сброса фона: {ex.Message}");
+            }
         }
 
         private void DisableHardwareAccelerationToggle_Changed(object? sender, RoutedEventArgs e)
