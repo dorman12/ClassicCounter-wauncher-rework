@@ -174,6 +174,12 @@ dotnet publish Wauncher/Wauncher.csproj -c Release -r win-x64 --self-contained f
 
 ---
 
+## Благодарности
+
+Спасибо Gemini и ChatGPT за помощь в разработке ClassicCounter Wauncher.
+
+---
+
 ## 📜 Лицензия
 
 Исходный код проекта распространяется под [лицензией MIT](LICENSE). Встроенный 7-Zip Extra 23.01 распространяется на условиях [собственной лицензии](Wauncher/Assets/7za-License.txt). [Исходники 7-Zip 23.01](https://www.7-zip.org/a/7z2301-src.7z).
@@ -349,6 +355,12 @@ The compiled `wauncher.exe` binary will be located in:
 ├── Launcher.sln            # Visual Studio Solution
 └── README.md               # Project documentation
 ```
+
+---
+
+## Acknowledgements
+
+Thanks to Gemini and ChatGPT for helping develop ClassicCounter Wauncher.
 
 ---
 
