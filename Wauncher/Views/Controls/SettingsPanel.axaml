@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     x:Class="Wauncher.Views.Controls.SettingsPanel"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -229,6 +229,40 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <Button x:Name="ChooseLoadingBackgroundButton" Classes="compactActionBtn" Click="ChooseLoadingBackgroundButton_Click" Content="{DynamicResource Loc_ChooseLoadingBackgroundBtn}" MinWidth="110" />
                     <Button x:Name="ResetLoadingBackgroundButton" Classes="compactActionBtn danger" Click="ResetLoadingBackgroundButton_Click" Content="{DynamicResource Loc_ResetLoadingBackgroundBtn}" MinWidth="75" />
+                </StackPanel>
+            </Grid>
+
+            <Rectangle Height="1" Fill="{DynamicResource AppDivider}" />
+
+            <Grid ColumnDefinitions="*,Auto" MinHeight="46">
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                    <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AppPrimaryText}" Text="{DynamicResource Loc_FullMapBackgroundTitle}" />
+                    <TextBlock x:Name="FullMapBackgroundStatus" FontSize="11" Foreground="{DynamicResource AppMutedText}" Margin="0,2,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <ComboBox x:Name="FullMapBackgroundSelector" Width="155" MaxDropDownHeight="260"
+                              PlaceholderText="{DynamicResource Loc_MapBackgroundSelect}" SelectionChanged="MapBackgroundSelector_SelectionChanged" />
+                    <Button x:Name="ChooseFullMapBackgroundButton" Classes="compactActionBtn" Click="ChooseFullMapBackgroundButton_Click"
+                            Content="{DynamicResource Loc_ChooseLoadingBackgroundBtn}" IsEnabled="False" />
+                    <Button x:Name="ResetFullMapBackgroundButton" Classes="compactActionBtn danger" Click="ResetFullMapBackgroundButton_Click"
+                            Content="{DynamicResource Loc_ResetLoadingBackgroundBtn}" IsEnabled="False" />
+                </StackPanel>
+            </Grid>
+
+            <Rectangle Height="1" Fill="{DynamicResource AppDivider}" />
+
+            <Grid ColumnDefinitions="*,Auto" MinHeight="46">
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                    <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AppPrimaryText}" Text="{DynamicResource Loc_MapBackgroundTitle}" />
+                    <TextBlock x:Name="MapBackgroundStatus" FontSize="11" Foreground="{DynamicResource AppMutedText}" Margin="0,2,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <ComboBox x:Name="MapBackgroundSelector" Width="155" MaxDropDownHeight="260"
+                              PlaceholderText="{DynamicResource Loc_MapBackgroundSelect}" SelectionChanged="MapBackgroundSelector_SelectionChanged" />
+                    <Button x:Name="ChooseMapBackgroundButton" Classes="compactActionBtn" Click="ChooseMapBackgroundButton_Click"
+                            Content="{DynamicResource Loc_ChooseLoadingBackgroundBtn}" IsEnabled="False" />
+                    <Button x:Name="ResetMapBackgroundButton" Classes="compactActionBtn danger" Click="ResetMapBackgroundButton_Click"
+                            Content="{DynamicResource Loc_ResetLoadingBackgroundBtn}" IsEnabled="False" />
                 </StackPanel>
             </Grid>
 

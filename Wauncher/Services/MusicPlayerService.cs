@@ -10,8 +10,10 @@ namespace Wauncher.Services
 {
     public class MusicPlayerService
     {
-        private static MusicPlayerService? _instance;
-        public static MusicPlayerService Instance => _instance ??= new MusicPlayerService();
+        private static readonly Lazy<MusicPlayerService> _instance = new(
+            () => new MusicPlayerService(),
+            System.Threading.LazyThreadSafetyMode.ExecutionAndPublication);
+        public static MusicPlayerService Instance => _instance.Value;
 
         private readonly MediaPlayer _player = new();
         private List<string> _tracks = new();

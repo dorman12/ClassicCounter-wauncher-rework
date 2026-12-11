@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
@@ -44,6 +44,9 @@ namespace Wauncher.Views
         private int _currentCarouselIndex;
         private int _currentCarouselSlot;
         private volatile int _carouselRotateInProgress;
+        private DispatcherTimer? _gameExitWatchdog;
+        private int _gameExitMisses;
+        private bool _gameProcessWasSeen;
 
         public MainWindow()
         {
@@ -91,10 +94,6 @@ namespace Wauncher.Views
                 if (_carouselService != null)
                     _ = InitializeCarouselAsync();
                 _ = PatchNotesControl.LoadPatchNotesAsync();
-
-                AppearanceWindowViewModel.ColorThemeChanged += (s, theme) => ApplyThemeGlow(theme);
-                if (AppearanceWindowViewModel.CurrentActiveTheme != null)
-                    ApplyThemeGlow(AppearanceWindowViewModel.CurrentActiveTheme);
 
                 SettingsPanelControl.CloseRequested += (_, _) =>
                 {
@@ -350,19 +349,67 @@ namespace Wauncher.Views
                         Hide();
                 });
                 MemoryManager.StartBackgroundCleanup();
+                StartGameExitWatchdog();
                 return;
             }
 
             if (_gameWasLaunched &&
                 string.Equals(vm.GameStatus, "Not Running", StringComparison.OrdinalIgnoreCase))
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    _forceClose = true;
-                    Close();
-                });
                 MemoryManager.StopBackgroundCleanup();
+                Dispatcher.UIThread.Post(ForceQuit);
             }
+        }
+
+        /// <summary>
+        /// Safety net: once the game this launcher started is gone, make sure the
+        /// hidden launcher actually exits. This is independent of the game
+        /// monitor loop so a stuck monitor can never leave a zombie process
+        /// running in the background.
+        /// </summary>
+        private void StartGameExitWatchdog()
+        {
+            if (_gameExitWatchdog != null)
+                return;
+
+            _gameExitWatchdog = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            _gameExitWatchdog.Tick += (_, _) =>
+            {
+                try
+                {
+                    if (!_gameWasLaunched || _forceClose)
+                        return;
+
+                    if (Wauncher.Utils.Game.IsTrackedProcessRunning())
+                    {
+                        _gameProcessWasSeen = true;
+                        _gameExitMisses = 0;
+                        return;
+                    }
+
+                    // Wait until the launched process has been observed at least
+                    // once; this avoids closing while the game is still starting.
+                    if (!_gameProcessWasSeen)
+                        return;
+
+                    _gameExitMisses++;
+                    if (_gameExitMisses >= 3)
+                    {
+                        Terminal.Print("[Wauncher] Game process exited; closing launcher.");
+                        StopGameExitWatchdog();
+                        ForceQuit();
+                    }
+                }
+                catch { }
+            };
+            _gameExitWatchdog.Start();
+        }
+
+        private void StopGameExitWatchdog()
+        {
+            _gameExitWatchdog?.Stop();
+            _gameExitWatchdog = null;
+            _gameExitMisses = 0;
         }
 
         private static Image[] CreateCarouselImages(int count)
@@ -600,62 +647,10 @@ namespace Wauncher.Views
             ForceQuit();
         }
 
-        public void ApplyThemeGlow(ColorTheme theme)
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                try
-                {
-                    var accent = Color.Parse(theme.AccentGreen);
-                    var glow = Math.Clamp(theme.GlowIntensity, 0.0, 1.0);
-
-                    var titleLine = this.FindControl<Border>("TitleLineGlow");
-                    if (titleLine != null)
-                    {
-                        if (glow <= 0.01)
-                        {
-                            titleLine.BoxShadow = new BoxShadows();
-                        }
-                        else
-                        {
-                            byte a = (byte)Math.Clamp((int)(glow * 180), 10, 255);
-                            int blur = (int)(glow * 14) + 2;
-                            titleLine.BoxShadow = new BoxShadows(new BoxShadow
-                            {
-                                Blur = blur,
-                                Spread = 0,
-                                Color = Color.FromArgb(a, accent.R, accent.G, accent.B)
-                            });
-                        }
-                    }
-
-                    var customBorder = this.FindControl<Border>("CustomizationBtnIconBorder");
-                    if (customBorder != null)
-                    {
-                        if (glow <= 0.01)
-                        {
-                            customBorder.BoxShadow = new BoxShadows();
-                        }
-                        else
-                        {
-                            byte a = (byte)Math.Clamp((int)(glow * 170), 10, 255);
-                            int blur = (int)(glow * 14) + 2;
-                            customBorder.BoxShadow = new BoxShadows(new BoxShadow
-                            {
-                                Blur = blur,
-                                Spread = 1,
-                                Color = Color.FromArgb(a, accent.R, accent.G, accent.B)
-                            });
-                        }
-                    }
-                }
-                catch { }
-            });
-        }
-
         public void ForceQuit()
         {
             _forceClose = true;
+            StopGameExitWatchdog();
 
             try
             {

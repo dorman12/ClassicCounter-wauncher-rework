@@ -17,11 +17,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Release-v1.1--alpha-00C8FF?style=for-the-badge" alt="Release" />
+  <img src="https://img.shields.io/badge/Release-v3.2.9-00C8FF?style=for-the-badge" alt="Release" />
   <img src="https://img.shields.io/badge/.NET-8.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 8" />
   <img src="https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/License-MIT-4CAF50?style=for-the-badge" alt="License" />
 </p>
+
+<img width="1168" height="704" alt="image" src="https://github.com/user-attachments/assets/e50be3d5-a4d9-4801-8105-d9b60b1cbf18" />
 
 ---
 
@@ -63,9 +65,13 @@
 
 ### 🎨 Гибкая кастомизация и профили тем
 - **Визуальный выбор цвета (ColorPicker)**: выбор любого оттенка через интерактивный цветовой спектр/круг для акцентов и базового фона.
-- **Динамический неон (Neon Glow Intensity)**: ползунок интенсивности ореола с живым предпросмотром (GLOW PREVIEW).
+- **Неоновое свечение** — кнопки используют акцентный цвет темы. Интенсивность меняется в реальном времени, при 0% свечение отключается.
 - **Прозрачность матового стекла (Window Glass Opacity)**.
-- **Сохранение в профили**: создание собственных пресетов оформления с быстрым переключением.
+- **Профили тем** — сохраняйте собственное оформление, переключайтесь между профилями и удаляйте пользовательские темы кнопкой **×**.
+
+<img width="1167" height="699" alt="image" src="https://github.com/user-attachments/assets/d0717d79-b994-4b4e-bb91-7011466dcef8" />
+<img width="1157" height="698" alt="image" src="https://github.com/user-attachments/assets/2b6d2f7b-0360-4b1e-80f9-38f8c0cb5e74" />
+
 
 ### 🎵 Встроенный аудиоплеер фоновой музыки
 - **Встроенные треки по умолчанию**: в дистрибутив уже включены 2 легендарных трека из *Bad Piggies* (`Bad Piggies.mp3` и `Ilmari Hakkola - Bad Piggies Theme.mp3`).
@@ -88,23 +94,30 @@
 - **Смена шрифтов интерфейса**: установка любого любимого шрифта для главного меню, HUD, таблицы счёта и киллфида.
 - **Поддержка современных и классических форматов**: .ttf, .otf и Scaleform .swf.
 - **Восстановление в 1 клик**: кнопка «Сбросить на стандартный» мгновенно возвращает оригинальный шрифт игры (Stratum2).
+<img width="1308" height="746" alt="image" src="https://github.com/user-attachments/assets/aa046536-550d-4556-aa9f-a6f9ed62930c" />
 
-### 🖼️ Кастомные фоны в игре (Главное меню и Экран загрузки)
-- **Фон главного меню**: установка любого любимого арта или обоев для меню игры (csgo/resource/flash/background.swf).
-- **Фон экрана загрузки**: замена фонового изображения при подключении к серверу и загрузке карты (csgo/resource/flash/loading.swf).
-- **Поддержка форматов**: .png, .jpg, .jpeg, .webp, .bmp. Лаунчер автоматически оптимизирует и подгоняет пропорции под 16:9 HD.
-- **Безопасность и откат в 1 клик**: автоматическое создание бэкапов (.original) и мгновенное восстановление стандартных фонов CS:GO.
+
+### 🖼️ Фоны в игре и аватары карт
+
+Откройте **Настройки** при закрытой игре.
+
+- **Фон главного меню** меняет изображение за игровым меню.
+- **Общий фон экрана загрузки** используется на картах без индивидуальной картинки. Кнопка **Сбросить** возвращает заводской фон и сохраняет индивидуальные.
+- **Индивидуальный фон карты** меняет полноэкранную картинку для выбранной карты. Сброс карты возвращает общий фон.
+- **Аватар для карты** меняет картинку внутри карточки загрузки. У аватара собственный сброс.
+
+Для фонов и аватаров можно выбрать PNG, JPG, JPEG, WebP или BMP. Wauncher сохраняет оригиналы файлов для восстановления.
 
 
 ---
 
 ## 🚀 Быстрый старт
 
-Вам **не нужно** вручную переносить файлы или заново скачивать десятки гигабайт игры:
+Для запуска нужны Windows 10 или 11 (x64), [.NET Desktop Runtime 8 (x64)](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) и запущенный Steam. При обновлении закройте старый лаунчер и замените `wauncher.exe` из архива.
 
-1. **Скачайте архив** лаунчера со страницы [Releases](https://github.com/dorman12/ClassicCounter-wauncher-rework/releases) (`CC..rework.zip`).
+1. **Скачайте архив** лаунчера со страницы [Releases](https://github.com/dorman12/ClassicCounter-wauncher-rework/releases/tag/v3.2.9) (`wauncher-v3.2.9-win-x64.zip`).
 2. **Распакуйте** архив в любое удобное место (на Рабочий стол, в отдельную папку и т.д.).
-3. **Запустите `wauncher.exe`**: (лежит в ...ClassicCounter launcher rework\Release_Build)
+3. **Запустите `wauncher.exe`**:
    - Лаунчер автоматически попытается найти установленный ClassicCounter (`csgo.exe`).
    - Если игра не определилась автоматически или находится в нестандартной папке:
      - Откройте **«Настройки»** (иконка шестерёнки ⚙️ в меню).
@@ -136,7 +149,7 @@ dotnet restore
 dotnet build Wauncher/Wauncher.csproj -c Release
 ```
 
-### Публикация единого автономного `.exe`:
+### Публикация одного `.exe` с установленной средой .NET
 ```bash
 dotnet publish Wauncher/Wauncher.csproj -c Release -r win-x64 --self-contained false
 ```
@@ -163,7 +176,7 @@ dotnet publish Wauncher/Wauncher.csproj -c Release -r win-x64 --self-contained f
 
 ## 📜 Лицензия
 
-Проект распространяется под открытой лицензией [MIT License](LICENSE).
+Исходный код проекта распространяется под [лицензией MIT](LICENSE). Встроенный 7-Zip Extra 23.01 распространяется на условиях [собственной лицензии](Wauncher/Assets/7za-License.txt). [Исходники 7-Zip 23.01](https://www.7-zip.org/a/7z2301-src.7z).
 Лаунчер разработан сообществом ClassicCounter.
 Launcher rework by **dorman666**.
 
@@ -189,7 +202,7 @@ Launcher rework by **dorman666**.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Release-v1.1--alpha-00C8FF?style=for-the-badge" alt="Release" />
+  <img src="https://img.shields.io/badge/Release-v3.2.9-00C8FF?style=for-the-badge" alt="Release" />
   <img src="https://img.shields.io/badge/.NET-8.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 8" />
   <img src="https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/License-MIT-4CAF50?style=for-the-badge" alt="License" />
@@ -235,9 +248,9 @@ The launcher communicates exclusively with official and open gaming endpoints:
 
 ### 🎨 Flexible Customization & Theme Profiles
 - **Visual Color Picker**: choose any color hue via interactive color spectrum/circle for accents and base background.
-- **Dynamic Neon (Neon Glow Intensity)**: glow intensity slider with live GLOW PREVIEW.
+- **Neon glow** — buttons follow the theme accent. The intensity changes live, and 0% turns the glow off.
 - **Frosted Glass Opacity (Window Glass Opacity)**.
-- **Save to Profiles**: create custom theme presets with quick switching.
+- **Theme profiles** — save and switch between custom themes, and remove custom profiles with the **×** button.
 
 ### 🎵 Integrated Background Audio Player
 - **Default Tracks Included**: comes pre-packaged with 2 legendary Bad Piggies tracks (`Bad Piggies.mp3` and `Ilmari Hakkola - Bad Piggies Theme.mp3`).
@@ -262,11 +275,23 @@ The launcher communicates exclusively with official and open gaming endpoints:
 - **1-Click Reset**: easily restore the original default game font (Stratum2) with one click.
 
 
+### 🖼️ In-game Backgrounds and Map Avatars
+
+Open **Settings** while the game is closed.
+
+- **Main menu background** changes the image behind the in-game menu.
+- **General loading screen background** applies to maps without an override. **Reset** restores the original game background and keeps map overrides.
+- **Full-screen map background** applies to the selected map. Resetting that map restores the general background.
+- **Map avatar** changes the picture inside the loading card and has its own reset.
+
+Backgrounds and avatars accept PNG, JPG, JPEG, WebP, or BMP. Wauncher keeps the original files for restoration.
+
+
 ---
 
-## 🚀 Quick Start (For Players)
+## 🚀 Quick Start
 
-You **do not** need to manually move files or re-download tens of gigabytes of game data:
+You need Windows 10 or 11 (x64), [.NET Desktop Runtime 8 (x64)](https://dotnet.microsoft.com/en-us/download/dotnet/8.0), and Steam running. To update, close the old launcher and replace `wauncher.exe` with the copy from the archive.
 
 1. **Download the archive** from the [Releases](https://github.com/dorman12/ClassicCounter-wauncher-rework/releases) page (`CC..rework.zip`).
 2. **Extract** the archive to any folder (Desktop, Games folder, etc.).
@@ -302,7 +327,7 @@ dotnet restore
 dotnet build Wauncher/Wauncher.csproj -c Release
 ```
 
-### Publish Single Self-Contained Executable:
+### Publish a Single Executable for an Installed .NET Runtime
 ```bash
 dotnet publish Wauncher/Wauncher.csproj -c Release -r win-x64 --self-contained false
 ```
@@ -329,6 +354,6 @@ The compiled `wauncher.exe` binary will be located in:
 
 ## 📜 License
 
-Distributed under the [MIT License](LICENSE).
+Project source is distributed under the [MIT License](LICENSE). Bundled 7-Zip Extra 23.01 ships under [its own license](Wauncher/Assets/7za-License.txt). [7-Zip 23.01 source](https://www.7-zip.org/a/7z2301-src.7z).
 Developed by the ClassicCounter community.
 Launcher rework by **dorman666**.

@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.IO.Compression;
-using System.Collections.Generic;
 using SkiaSharp;
 using Wauncher.Utils;
 
@@ -15,165 +14,395 @@ namespace Wauncher.Services
             return Path.Combine(gameDir, "csgo", "resource", "flash");
         }
 
-        public static string GetMenuBackgroundPath() => Path.Combine(GetFlashDir(), "background.swf");
-        public static string GetMenuBackgroundBackupPath() => Path.Combine(GetFlashDir(), "background.swf.original");
-        public static string GetLoadingBackgroundPath() => Path.Combine(GetFlashDir(), "loading.swf");
-        public static string GetLoadingBackgroundBackupPath() => Path.Combine(GetFlashDir(), "loading.swf.original");
+        private static readonly object BackgroundLock = new();
 
-        public static bool IsMenuBackgroundCustom() => File.Exists(GetMenuBackgroundBackupPath());
-        public static bool IsLoadingBackgroundCustom() => File.Exists(GetLoadingBackgroundBackupPath());
-
-        public static void EnsureMenuBackup()
+        public static bool IsMenuBackgroundCustom() => IsCustom("background.swf");
+        public static bool IsLoadingBackgroundCustom()
         {
+            string path = GetBackgroundPath("loading.swf");
             try
             {
-                string path = GetMenuBackgroundPath();
-                string backup = GetMenuBackgroundBackupPath();
-                if (File.Exists(path) && !File.Exists(backup))
+                return File.Exists(path) && File.Exists(path + ".original") &&
+                    !ReadLoadingScreen(path).General.AsSpan().SequenceEqual(File.ReadAllBytes(path + ".original"));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ErrorLogger.LogError(nameof(IsLoadingBackgroundCustom), ex, path);
+                return false;
+            }
+        }
+
+        private static bool IsCustom(string fileName)
+        {
+            string path = GetBackgroundPath(fileName);
+            string backup = path + ".original";
+            try
+            {
+                return File.Exists(path) && File.Exists(backup)
+                    && !File.ReadAllBytes(path).AsSpan().SequenceEqual(File.ReadAllBytes(backup));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ErrorLogger.LogError(nameof(IsCustom), ex, path);
+                return false;
+            }
+        }
+
+        public static (bool Success, string Message) InstallMenuBackground(string imagePath) =>
+            Install(imagePath, "background.swf", (swf, jpeg) =>
+                ReplaceMenuBackgrounds(swf, jpeg) ?? ReplaceLegacyMenuJpeg(swf, 13, jpeg));
+
+        public static (bool Success, string Message) InstallLoadingBackground(string imagePath) =>
+            EditLoadingScreen(null, imagePath);
+
+        public static (bool Success, string Message) ResetMenuBackground() => Reset("background.swf");
+        public static (bool Success, string Message) ResetLoadingBackground() => EditLoadingScreen(null, null);
+
+        public static bool HasFullMapBackground(string mapName)
+        {
+            string path = GetBackgroundPath("loading.swf") + ".wauncher-maps.zip";
+            if (!File.Exists(path))
+                return false;
+
+            using var archive = ZipFile.OpenRead(path);
+            return archive.Entries.Any(entry =>
+                string.Equals(entry.FullName, mapName + ".jpg", StringComparison.OrdinalIgnoreCase));
+        }
+
+        public static (bool Success, string Message) ChangeFullMapBackground(string mapName, string? imagePath) =>
+            EditLoadingScreen(mapName, imagePath);
+
+        private static (bool Success, string Message) EditLoadingScreen(string? mapName, string? imagePath)
+        {
+            lock (BackgroundLock)
+            {
+                try
                 {
-                    File.Copy(path, backup, true);
-                    Terminal.Print("[CustomBackground] Created backup: background.swf.original");
+                    if (Game.IsRunning())
+                        return (false, LocalizationService.Instance.Get("BackgroundCloseGame"));
+                    if (mapName != null)
+                        GetMapImagePath(mapName); // Only installed maps are editable.
+
+                    string path = GetBackgroundPath("loading.swf");
+                    string originalPath = path + ".original";
+                    if (!File.Exists(path))
+                        return (false, string.Format(LocalizationService.Instance.Get("BackgroundMissing"), "loading.swf"));
+
+                    byte[] current = File.ReadAllBytes(path);
+                    byte[] factory = File.Exists(originalPath) ? File.ReadAllBytes(originalPath) : current;
+                    var state = ReadLoadingScreen(path, current);
+                    byte[] general = state.General;
+                    byte[]? jpeg = imagePath == null ? null : ProcessAndEncodeImage(imagePath, 1280, 720);
+                    if (jpeg is { Length: 0 })
+                        return (false, LocalizationService.Instance.Get("BackgroundInvalidImage"));
+
+                    if (mapName != null)
+                    {
+                        if (jpeg == null)
+                            state.Maps.Remove(mapName);
+                        else
+                            state.Maps[mapName] = jpeg;
+                    }
+                    else
+                    {
+                        if (jpeg == null)
+                            general = factory;
+                        else
+                            general = ReplaceTag35LoadingJpeg(factory, 11, jpeg, 1280, 720)
+                                ?? throw new InvalidDataException(LocalizationService.Instance.Get("LoadingScreenUnsupported"));
+                    }
+
+                    SaveLoadingScreen(path, current, factory, general, state.Maps);
+                    return (true, string.Empty);
+                }
+                catch (InvalidDataException ex)
+                {
+                    ErrorLogger.LogError(nameof(EditLoadingScreen), ex, mapName);
+                    return (false, LocalizationService.Instance.Get("LoadingScreenUnsupported"));
+                }
+                catch (Exception ex)
+                {
+                    ErrorLogger.LogError(nameof(EditLoadingScreen), ex, mapName);
+                    return (false, ex.Message);
                 }
             }
-            catch (Exception ex)
+        }
+
+        private static (byte[] General, Dictionary<string, byte[]> Maps) ReadLoadingScreen(string path, byte[]? current = null)
+        {
+            var maps = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+            string archivePath = path + ".wauncher-maps.zip";
+            if (!File.Exists(archivePath))
+                return (current ?? File.ReadAllBytes(path), maps);
+
+            using var archive = ZipFile.OpenRead(archivePath);
+            byte[] general = ReadEntry(archive.GetEntry("general.swf") ?? throw new InvalidDataException());
+            foreach (var entry in archive.Entries.Where(entry => entry.Name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)))
+                maps.Add(Path.GetFileNameWithoutExtension(entry.Name), ReadEntry(entry));
+            return (general, maps);
+        }
+
+        private static byte[] ReadEntry(ZipArchiveEntry entry)
+        {
+            using var stream = entry.Open();
+            using var bytes = new MemoryStream();
+            stream.CopyTo(bytes);
+            return bytes.ToArray();
+        }
+
+        private static void SaveLoadingScreen(string path, byte[] current, byte[] factory, byte[] general,
+            Dictionary<string, byte[]> maps)
+        {
+            byte[] updated = LoadingScreenMapLayers.Build(general, maps);
+            string archivePath = path + ".wauncher-maps.zip";
+            string originalPath = path + ".original";
+            byte[]? previousArchive = File.Exists(archivePath) ? File.ReadAllBytes(archivePath) : null;
+            byte[]? previousOriginal = File.Exists(originalPath) ? File.ReadAllBytes(originalPath) : null;
+            byte[]? archiveBytes = null;
+            if (maps.Count > 0)
             {
-                Terminal.Error($"[CustomBackground] Error backing up menu background: {ex.Message}");
+                using var buffer = new MemoryStream();
+                using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+                {
+                    using (var stream = zip.CreateEntry("general.swf", CompressionLevel.NoCompression).Open())
+                        stream.Write(general);
+                    foreach (var map in maps)
+                    {
+                        using var stream = zip.CreateEntry(map.Key + ".jpg", CompressionLevel.NoCompression).Open();
+                        stream.Write(map.Value);
+                    }
+                }
+                archiveBytes = buffer.ToArray();
+            }
+
+            try
+            {
+                if (previousOriginal == null && (maps.Count > 0 || !general.AsSpan().SequenceEqual(factory)))
+                    WriteAtomically(originalPath, factory, overwrite: false);
+                WriteAtomically(path, updated);
+                RestoreFile(archivePath, archiveBytes);
+                if (maps.Count == 0 && general.AsSpan().SequenceEqual(factory))
+                    File.Delete(originalPath);
+            }
+            catch
+            {
+                RestoreFile(path, current);
+                RestoreFile(archivePath, previousArchive);
+                RestoreFile(originalPath, previousOriginal);
+                throw;
             }
         }
 
-        public static void EnsureLoadingBackup()
+        internal static void ReapplyMapBackgroundsAfterUpdate(string path)
         {
-            try
+            if (!File.Exists(path + ".wauncher-maps.zip"))
+                return;
+
+            lock (BackgroundLock)
             {
-                string path = GetLoadingBackgroundPath();
-                string backup = GetLoadingBackgroundBackupPath();
-                if (File.Exists(path) && !File.Exists(backup))
+                try
                 {
-                    File.Copy(path, backup, true);
-                    Terminal.Print("[CustomBackground] Created backup: loading.swf.original");
+                    byte[] factory = File.ReadAllBytes(path);
+                    var state = ReadLoadingScreen(path, factory);
+                    SaveLoadingScreen(path, factory, factory, factory, state.Maps);
+                }
+                catch (Exception ex)
+                {
+                    ErrorLogger.LogError(nameof(ReapplyMapBackgroundsAfterUpdate), ex, path);
                 }
             }
-            catch (Exception ex)
+        }
+
+        private static void RestoreFile(string path, byte[]? bytes)
+        {
+            if (bytes == null)
+                File.Delete(path);
+            else
+                WriteAtomically(path, bytes);
+        }
+
+        private static string GetMapsDirectory() =>
+            Path.Combine(GamePathService.GetGameDirectory(), "csgo", "maps");
+
+        public static string[] GetInstalledMaps()
+        {
+            string directory = GetMapsDirectory();
+            if (!Directory.Exists(directory))
+                return Array.Empty<string>();
+
+            return Directory.EnumerateFiles(directory, "*.bsp")
+                .Select(Path.GetFileNameWithoutExtension)
+                .Where(name => name != null)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToArray()!;
+        }
+
+        public static bool HasMapBackground(string mapName)
+        {
+            string path = GetMapImagePath(mapName);
+            return File.Exists(path + ".wauncher-original");
+        }
+
+        public static (bool Success, string Message) ChangeMapBackground(string mapName, string? imagePath)
+        {
+            lock (BackgroundLock)
             {
-                Terminal.Error($"[CustomBackground] Error backing up loading background: {ex.Message}");
+                try
+                {
+                    if (Game.IsRunning())
+                        return (false, LocalizationService.Instance.Get("BackgroundCloseGame"));
+
+                    string path = GetMapImagePath(mapName);
+                    string backup = path + ".wauncher-original";
+                    if (imagePath == null)
+                    {
+                        if (File.Exists(backup))
+                        {
+                            byte[] original = File.ReadAllBytes(backup);
+                            if (original.Length == 0)
+                                File.Delete(path);
+                            else
+                                WriteAtomically(path, original);
+                            File.Delete(backup);
+                        }
+
+                        return (true, string.Empty);
+                    }
+
+                    byte[] image = ProcessAndEncodeImage(imagePath, 1280, 720);
+                    if (image.Length == 0)
+                        return (false, LocalizationService.Instance.Get("BackgroundInvalidImage"));
+
+                    // An empty backup records that the engine originally used its built-in fallback.
+                    if (!File.Exists(backup))
+                    {
+                        byte[] original = File.Exists(path) ? File.ReadAllBytes(path) : Array.Empty<byte>();
+                        WriteAtomically(backup, original, overwrite: false);
+                    }
+
+                    WriteAtomically(path, image);
+                    return (true, string.Empty);
+                }
+                catch (Exception ex)
+                {
+                    ErrorLogger.LogError(nameof(ChangeMapBackground), ex, mapName);
+                    return (false, ex.Message);
+                }
             }
         }
 
-        public static (bool Success, string Message) InstallMenuBackground(string imagePath)
+        private static string GetMapImagePath(string mapName)
         {
+            string directory = GetMapsDirectory();
+            if (string.IsNullOrWhiteSpace(mapName) ||
+                !string.Equals(mapName, Path.GetFileName(mapName), StringComparison.Ordinal) ||
+                mapName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                !File.Exists(Path.Combine(directory, mapName + ".bsp")))
+            {
+                throw new FileNotFoundException(string.Format(
+                    LocalizationService.Instance.Get("BackgroundMissing"), mapName + ".bsp"));
+            }
+
+            return Path.Combine(directory, mapName + "_loading.jpg");
+        }
+
+        private static string GetBackgroundPath(string fileName) => Path.Combine(GetFlashDir(), fileName);
+
+        internal static string? GetBackupPathForPatch(string path)
+        {
+            string? directory = Path.GetDirectoryName(Path.GetFullPath(path));
+            string fileName = Path.GetFileName(path);
+            if (fileName.EndsWith("_loading.jpg", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(directory, Path.GetFullPath(GetMapsDirectory()), StringComparison.OrdinalIgnoreCase))
+                return path + ".wauncher-original";
+
+            if (!string.Equals(directory, Path.GetFullPath(GetFlashDir()), StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            return fileName.Equals("background.swf", StringComparison.OrdinalIgnoreCase)
+                || fileName.Equals("loading.swf", StringComparison.OrdinalIgnoreCase)
+                ? path + ".original"
+                : null;
+        }
+
+        private static (bool Success, string Message) Install(
+            string imagePath, string fileName, Func<byte[], byte[], byte[]?> replace)
+        {
+            lock (BackgroundLock)
+            {
+                try
+                {
+                    if (Game.IsRunning())
+                        return (false, LocalizationService.Instance.Get("BackgroundCloseGame"));
+
+                    string path = GetBackgroundPath(fileName);
+                    if (!File.Exists(path))
+                        return (false, string.Format(LocalizationService.Instance.Get("BackgroundMissing"), fileName));
+
+                    byte[] jpeg = ProcessAndEncodeImage(imagePath, 1280, 720);
+                    if (jpeg.Length == 0)
+                        return (false, LocalizationService.Instance.Get("BackgroundInvalidImage"));
+
+                    string backup = path + ".original";
+                    byte[] original = File.ReadAllBytes(File.Exists(backup) ? backup : path);
+                    byte[]? updated = replace(original, jpeg);
+                    if (updated == null)
+                        return (false, string.Format(LocalizationService.Instance.Get("BackgroundUnsupported"), fileName));
+
+                    if (!File.Exists(backup))
+                        WriteAtomically(backup, original, overwrite: false);
+                    WriteAtomically(path, updated);
+                    return (true, string.Empty);
+                }
+                catch (Exception ex)
+                {
+                    ErrorLogger.LogError(nameof(Install), ex, fileName);
+                    return (false, ex.Message);
+                }
+            }
+        }
+
+        private static (bool Success, string Message) Reset(string fileName)
+        {
+            lock (BackgroundLock)
+            {
+                try
+                {
+                    if (Game.IsRunning())
+                        return (false, LocalizationService.Instance.Get("BackgroundCloseGame"));
+
+                    string path = GetBackgroundPath(fileName);
+                    string backup = path + ".original";
+                    if (File.Exists(backup))
+                    {
+                        WriteAtomically(path, File.ReadAllBytes(backup));
+                        File.Delete(backup);
+                    }
+
+                    return (true, string.Empty);
+                }
+                catch (Exception ex)
+                {
+                    ErrorLogger.LogError(nameof(Reset), ex, fileName);
+                    return (false, ex.Message);
+                }
+            }
+        }
+
+        private static void WriteAtomically(string path, byte[] bytes, bool overwrite = true)
+        {
+            string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                if (!File.Exists(imagePath))
-                    return (false, "Файл изображения не найден.");
-
-                string swfPath = GetMenuBackgroundPath();
-                if (!File.Exists(swfPath))
-                    return (false, "Файл background.swf не найден в папке игры.");
-
-                EnsureMenuBackup();
-
-                byte[] jpegBytes = ProcessAndEncodeImage(imagePath, 1280, 720, 92);
-                if (jpegBytes == null || jpegBytes.Length == 0)
-                    return (false, "Не удалось обработать изображение.");
-
-                string backupPath = GetMenuBackgroundBackupPath();
-                string sourceSwf = File.Exists(backupPath) ? backupPath : swfPath;
-                byte[] swfData = File.ReadAllBytes(sourceSwf);
-
-                byte[] updatedSwf = ReplaceTag6Jpeg(swfData, 13, jpegBytes);
-                if (updatedSwf == null)
-                    return (false, "Не удалось встроить изображение в background.swf.");
-
-                File.WriteAllBytes(swfPath, updatedSwf);
-                Terminal.Print($"[CustomBackground] Successfully installed custom menu background from {imagePath}");
-                return (true, "Фон главного меню успешно установлен!");
+                File.WriteAllBytes(temporary, bytes);
+                File.Move(temporary, path, overwrite);
             }
-            catch (Exception ex)
+            finally
             {
-                Terminal.Error($"[CustomBackground] InstallMenuBackground error: {ex.Message}");
-                return (false, $"Ошибка: {ex.Message}");
+                File.Delete(temporary);
             }
         }
 
-        public static (bool Success, string Message) ResetMenuBackground()
-        {
-            try
-            {
-                string swfPath = GetMenuBackgroundPath();
-                string backup = GetMenuBackgroundBackupPath();
-
-                if (!File.Exists(backup))
-                    return (true, "Уже используется стандартный фон меню.");
-
-                File.Copy(backup, swfPath, true);
-                File.Delete(backup);
-                Terminal.Print("[CustomBackground] Restored original background.swf");
-                return (true, "Стандартный фон меню успешно восстановлен!");
-            }
-            catch (Exception ex)
-            {
-                Terminal.Error($"[CustomBackground] ResetMenuBackground error: {ex.Message}");
-                return (false, $"Ошибка сброса: {ex.Message}");
-            }
-        }
-
-        public static (bool Success, string Message) InstallLoadingBackground(string imagePath)
-        {
-            try
-            {
-                if (!File.Exists(imagePath))
-                    return (false, "Файл изображения не найден.");
-
-                string swfPath = GetLoadingBackgroundPath();
-                if (!File.Exists(swfPath))
-                    return (false, "Файл loading.swf не найден в папке игры.");
-
-                EnsureLoadingBackup();
-
-                byte[] jpegBytes = ProcessAndEncodeImage(imagePath, 1280, 720, 92);
-                if (jpegBytes == null || jpegBytes.Length == 0)
-                    return (false, "Не удалось обработать изображение.");
-
-                string backupPath = GetLoadingBackgroundBackupPath();
-                string sourceSwf = File.Exists(backupPath) ? backupPath : swfPath;
-                byte[] swfData = File.ReadAllBytes(sourceSwf);
-
-                byte[] updatedSwf = ReplaceTag35LoadingJpeg(swfData, 11, jpegBytes, 1280, 720);
-                if (updatedSwf == null)
-                    return (false, "Не удалось встроить изображение в loading.swf.");
-
-                File.WriteAllBytes(swfPath, updatedSwf);
-                Terminal.Print($"[CustomBackground] Successfully installed custom loading screen from {imagePath}");
-                return (true, "Фон экрана загрузки успешно установлен!");
-            }
-            catch (Exception ex)
-            {
-                Terminal.Error($"[CustomBackground] InstallLoadingBackground error: {ex.Message}");
-                return (false, $"Ошибка: {ex.Message}");
-            }
-        }
-
-        public static (bool Success, string Message) ResetLoadingBackground()
-        {
-            try
-            {
-                string swfPath = GetLoadingBackgroundPath();
-                string backup = GetLoadingBackgroundBackupPath();
-
-                if (!File.Exists(backup))
-                    return (true, "Уже используется стандартный фон загрузки.");
-
-                File.Copy(backup, swfPath, true);
-                File.Delete(backup);
-                Terminal.Print("[CustomBackground] Restored original loading.swf");
-                return (true, "Стандартный фон загрузки успешно восстановлен!");
-            }
-            catch (Exception ex)
-            {
-                Terminal.Error($"[CustomBackground] ResetLoadingBackground error: {ex.Message}");
-                return (false, $"Ошибка сброса: {ex.Message}");
-            }
-        }
 
         public static byte[] ProcessAndEncodeImage(string imagePath, int targetWidth, int targetHeight, int quality = 92)
         {
@@ -183,7 +412,7 @@ namespace Wauncher.Services
                 return Array.Empty<byte>();
 
             // Fit and crop to exact target aspect ratio
-            using var resizedBitmap = new SKBitmap(targetWidth, targetHeight, origBitmap.ColorType, SKAlphaType.Opaque);
+            using var resizedBitmap = new SKBitmap(targetWidth, targetHeight, SKColorType.Bgra8888, SKAlphaType.Opaque);
             using (var canvas = new SKCanvas(resizedBitmap))
             {
                 canvas.Clear(SKColors.Black);
@@ -225,12 +454,95 @@ namespace Wauncher.Services
             return data.ToArray();
         }
 
-        private static byte[] ReplaceTag6Jpeg(byte[] swfData, ushort targetCharId, byte[] newJpegBytes)
+        /// <summary>
+        /// Replaces the full-screen DefineBitsLossless bitmaps (the actual menu
+        /// backgrounds in current game builds) with the supplied JPEG. Each
+        /// lossless tag is rewritten as a DefineBitsJPEG2 tag that keeps the
+        /// original character id, so shape references stay valid.
+        /// </summary>
+        private static byte[]? ReplaceMenuBackgrounds(byte[] swfData, byte[] newJpegBytes)
         {
             if (swfData.Length < 8) return null;
 
             byte version = swfData[3];
-            byte[] body = DecompressSwfBody(swfData);
+            byte[]? body = DecompressSwfBody(swfData);
+            if (body == null) return null;
+
+            int headerPrefixLen = GetSwfHeaderPrefixLength(body);
+            if (headerPrefixLen <= 0 || headerPrefixLen > body.Length) return null;
+
+            using var outMs = new MemoryStream();
+            outMs.Write(body, 0, headerPrefixLen);
+
+            int idx = headerPrefixLen;
+            int replaced = 0;
+
+            while (idx < body.Length)
+            {
+                if (idx + 2 > body.Length) return null;
+                ushort tagAndLen = BitConverter.ToUInt16(body, idx);
+                idx += 2;
+
+                int tagType = tagAndLen >> 6;
+                int tagLen = tagAndLen & 0x3F;
+                if (tagLen == 0x3F)
+                {
+                    if (idx + 4 > body.Length) return null;
+                    tagLen = BitConverter.ToInt32(body, idx);
+                    idx += 4;
+                }
+
+                if (tagLen < 0 || tagLen > body.Length - idx) return null;
+
+                bool handled = false;
+                if (tagType is 20 or 36 && tagLen >= 7)
+                {
+                    // DefineBitsLossless: CharacterID(2), BitmapFormat(1),
+                    // Width(2), Height(2), ...
+                    ushort cid = BitConverter.ToUInt16(body, idx);
+                    int width = BitConverter.ToUInt16(body, idx + 3);
+                    int height = BitConverter.ToUInt16(body, idx + 5);
+
+                    // Only replace full-screen backgrounds, not small UI art.
+                    if (width >= 1024 && height >= 576)
+                    {
+                        byte[] newTagData = new byte[2 + newJpegBytes.Length];
+                        BitConverter.GetBytes(cid).CopyTo(newTagData, 0);
+                        Buffer.BlockCopy(newJpegBytes, 0, newTagData, 2, newJpegBytes.Length);
+                        WriteSwfTag(outMs, 21, newTagData); // DefineBitsJPEG2
+                        replaced++;
+                        handled = true;
+                        Terminal.Print($"[CustomBackground] Replaced menu bitmap id={cid} ({width}x{height})");
+                    }
+                }
+
+                if (!handled)
+                {
+                    byte[] origTagData = new byte[tagLen];
+                    Buffer.BlockCopy(body, idx, origTagData, 0, tagLen);
+                    WriteSwfTag(outMs, tagType, origTagData);
+                }
+
+                idx += tagLen;
+                if (tagType == 0) break;
+            }
+
+            if (replaced == 0)
+            {
+                Terminal.Print("[CustomBackground] No full-screen lossless menu background found; trying legacy target.");
+                return null;
+            }
+
+            byte[] newBody = outMs.ToArray();
+            return CompressSwfBody(version, newBody);
+        }
+
+        private static byte[]? ReplaceLegacyMenuJpeg(byte[] swfData, ushort targetCharId, byte[] newJpegBytes)
+        {
+            if (swfData.Length < 8) return null;
+
+            byte version = swfData[3];
+            byte[]? body = DecompressSwfBody(swfData);
             if (body == null) return null;
 
             int headerPrefixLen = GetSwfHeaderPrefixLength(body);
@@ -244,7 +556,7 @@ namespace Wauncher.Services
 
             while (idx < body.Length)
             {
-                if (idx + 2 > body.Length) break;
+                if (idx + 2 > body.Length) return null;
                 ushort tagAndLen = BitConverter.ToUInt16(body, idx);
                 idx += 2;
 
@@ -252,14 +564,14 @@ namespace Wauncher.Services
                 int tagLen = tagAndLen & 0x3F;
                 if (tagLen == 0x3F)
                 {
-                    if (idx + 4 > body.Length) break;
+                    if (idx + 4 > body.Length) return null;
                     tagLen = BitConverter.ToInt32(body, idx);
                     idx += 4;
                 }
 
-                if (idx + tagLen > body.Length) break;
+                if (tagLen < 0 || tagLen > body.Length - idx) return null;
 
-                if (tagType == 6 && tagLen >= 2)
+                if (tagType is 6 or 21 && tagLen >= 2)
                 {
                     ushort cid = BitConverter.ToUInt16(body, idx);
                     if (cid == targetCharId)
@@ -269,7 +581,7 @@ namespace Wauncher.Services
                         BitConverter.GetBytes(targetCharId).CopyTo(newTagData, 0);
                         Buffer.BlockCopy(newJpegBytes, 0, newTagData, 2, newJpegBytes.Length);
 
-                        WriteSwfTag(outMs, 6, newTagData);
+                        WriteSwfTag(outMs, 21, newTagData);
                         replaced = true;
                         idx += tagLen;
                         continue;
@@ -281,6 +593,7 @@ namespace Wauncher.Services
                 Buffer.BlockCopy(body, idx, origTagData, 0, tagLen);
                 WriteSwfTag(outMs, tagType, origTagData);
                 idx += tagLen;
+                if (tagType == 0) break;
             }
 
             if (!replaced)
@@ -293,12 +606,12 @@ namespace Wauncher.Services
             return CompressSwfBody(version, newBody);
         }
 
-        private static byte[] ReplaceTag35LoadingJpeg(byte[] swfData, ushort targetCharId, byte[] newJpegBytes, int width, int height)
+        private static byte[]? ReplaceTag35LoadingJpeg(byte[] swfData, ushort targetCharId, byte[] newJpegBytes, int width, int height)
         {
             if (swfData.Length < 8) return null;
 
             byte version = swfData[3];
-            byte[] body = DecompressSwfBody(swfData);
+            byte[]? body = DecompressSwfBody(swfData);
             if (body == null) return null;
 
             int headerPrefixLen = GetSwfHeaderPrefixLength(body);
@@ -317,7 +630,7 @@ namespace Wauncher.Services
 
             while (idx < body.Length)
             {
-                if (idx + 2 > body.Length) break;
+                if (idx + 2 > body.Length) return null;
                 ushort tagAndLen = BitConverter.ToUInt16(body, idx);
                 idx += 2;
 
@@ -325,12 +638,12 @@ namespace Wauncher.Services
                 int tagLen = tagAndLen & 0x3F;
                 if (tagLen == 0x3F)
                 {
-                    if (idx + 4 > body.Length) break;
+                    if (idx + 4 > body.Length) return null;
                     tagLen = BitConverter.ToInt32(body, idx);
                     idx += 4;
                 }
 
-                if (idx + tagLen > body.Length) break;
+                if (tagLen < 0 || tagLen > body.Length - idx) return null;
 
                 if (tagType == 35 && tagLen >= 6)
                 {
@@ -362,6 +675,7 @@ namespace Wauncher.Services
                 Buffer.BlockCopy(body, idx, origTagData, 0, tagLen);
                 WriteSwfTag(outMs, tagType, origTagData);
                 idx += tagLen;
+                if (tagType == 0) break;
             }
 
             if (!replaced)
@@ -401,7 +715,7 @@ namespace Wauncher.Services
             stream.Write(tagData, 0, tagData.Length);
         }
 
-        private static byte[] DecompressSwfBody(byte[] swfData)
+        private static byte[]? DecompressSwfBody(byte[] swfData)
         {
             string sig = System.Text.Encoding.ASCII.GetString(swfData, 0, 3);
             if (sig == "FWS")

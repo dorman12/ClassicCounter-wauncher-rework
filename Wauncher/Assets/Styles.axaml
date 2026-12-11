@@ -78,11 +78,11 @@
     </Style>
 
     <!-- ══════════════════════════════════════════════
-         GLASS TEXTBOX — frosted input field with cyan focus ring
+         GLASS TEXTBOX — frosted input field with themed focus ring
          ══════════════════════════════════════════════ -->
     <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
-        <Setter Property="BorderBrush" Value="#6600C8FF" />
-        <Setter Property="BoxShadow" Value="0 0 10 0 #3300C8FF" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppInputFocusBorder}" />
+        <Setter Property="BoxShadow" Value="{DynamicResource AppInputFocusBoxShadow}" />
     </Style>
 
 </Styles>

@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
@@ -78,6 +78,14 @@ namespace Wauncher.Utils
 
     public static class PatchManager
     {
+        /// <summary>
+        /// The folder the game is installed in. Validation must always look here —
+        /// never at the process working directory, because the launcher can be run
+        /// from anywhere (Desktop, Downloads, a separate folder) while the game
+        /// itself lives somewhere else.
+        /// </summary>
+        private static string GameDirectory => Wauncher.Services.GamePathService.GetGameDirectory();
+
         private static string GetOriginalFileName(string fileName)
         {
             return fileName.EndsWith(".7z") ? fileName[..^3] : fileName;
@@ -140,7 +148,7 @@ namespace Wauncher.Utils
 
             if (pakDatPatch != null && !validateAll)
             {
-                string pakDatPath = $"{Directory.GetCurrentDirectory()}/csgo/pak_dat.vpk";
+                string pakDatPath = Path.Combine(GameDirectory, "csgo", "pak_dat.vpk");
 
                 if (Debug.Enabled())
                     Terminal.Debug("Checking csgo/pak_dat.vpk first...");
@@ -169,7 +177,7 @@ namespace Wauncher.Utils
 
                 if (dirPatch != null)
                 {
-                    string dirPath = $"{Directory.GetCurrentDirectory()}/csgo/pak01_dir.vpk";
+                    string dirPath = Path.Combine(GameDirectory, "csgo", "pak01_dir.vpk");
 
                     if (Debug.Enabled())
                         Terminal.Debug("Checking csgo/pak01_dir.vpk first...");
@@ -239,7 +247,7 @@ namespace Wauncher.Utils
 
                     // are you a pak01 file?
                     bool isPak01File = originalFileName.Contains("pak01_");
-                    string path = Path.Combine(Directory.GetCurrentDirectory(), originalFileName);
+                    string path = Path.Combine(GameDirectory, originalFileName);
 
                     if (isPak01File && !needPak01Update && !validateAll)
                     {
@@ -271,6 +279,16 @@ namespace Wauncher.Utils
                         Terminal.Debug($"Checking hash for: {originalFileName}{(isPak01File && validateAll ? " (full validation)" : "")}");
 
                     string hash = await GetHash(path);
+                    string? backup = Wauncher.Services.CustomBackgroundService.GetBackupPathForPatch(path);
+                    if (backup != null && File.Exists(backup) &&
+                        !hash.Equals(patch.Hash, StringComparison.OrdinalIgnoreCase))
+                    {
+                        // A custom background is current if its original matches the server manifest.
+                        string originalHash = await GetHash(backup);
+                        if (originalHash.Equals(patch.Hash, StringComparison.OrdinalIgnoreCase))
+                            return;
+                    }
+
                     if (!hash.Equals(patch.Hash, StringComparison.OrdinalIgnoreCase))
                     {
                         if (Debug.Enabled())

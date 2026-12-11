@@ -475,4 +475,6 @@ publish_out/
 # Binaries > 100MB
 *.exe
 Release_Build/*.exe
+# The bundled 7-Zip CLI is small and required for the build; keep it tracked.
+!Wauncher/Assets/7za.exe
 

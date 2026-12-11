@@ -116,6 +116,17 @@ namespace Wauncher.Utils
                 await Extract7z(downloadPath, extractPath, onExtractProgress);
                 try { File.Delete(downloadPath); } catch { }
             }
+
+            string installedPath = Path.Combine(WauncherDirectory, originalFileName);
+            string? backgroundBackup = Wauncher.Services.CustomBackgroundService.GetBackupPathForPatch(installedPath);
+            if (backgroundBackup != null && File.Exists(backgroundBackup) &&
+                (await CalculateMD5Async(installedPath)).Equals(patch.Hash, StringComparison.OrdinalIgnoreCase))
+            {
+                // A verified update replaces the original. Never restore the previous game build's SWF.
+                File.Delete(backgroundBackup);
+                if (Path.GetFileName(installedPath).Equals("loading.swf", StringComparison.OrdinalIgnoreCase))
+                    Wauncher.Services.CustomBackgroundService.ReapplyMapBackgroundsAfterUpdate(installedPath);
+            }
         }
 
         public static async Task HandlePatches(Patches patches, StatusContext ctx, bool isGameFiles, int startingProgress = 0)
@@ -406,7 +417,7 @@ namespace Wauncher.Utils
             {
                 Directory.CreateDirectory(tempExtractPath);
 
-                await Download7za();
+                await Ensure7za();
 
                 string? launcherDir = Path.GetDirectoryName(Environment.ProcessPath);
                 if (launcherDir == null)
@@ -541,7 +552,7 @@ namespace Wauncher.Utils
                 throw new ArgumentException("No files provided for archive verification");
 
             string firstFile = Path.Combine(WauncherDirectory, files[0]);
-            await Download7za();
+            await Ensure7za();
 
             string? launcherDir = Path.GetDirectoryName(Environment.ProcessPath);
             if (launcherDir == null)
@@ -646,38 +657,86 @@ namespace Wauncher.Utils
             }
         }
 
-        private static async Task Download7za()
+        // SHA-256 of the official 7-Zip 23.01 "extra" 7za.exe (Igor Pavlov, LGPL).
+        // The launcher ships this exact binary; nothing is downloaded at runtime,
+        // so a compromised mirror can't get us to execute an arbitrary executable.
+        private const string SevenZipSha256 = "F00836A63BE7EBF14E1B8C40100C59777FE3432506B330927EA1F1B7FD47EE44";
+
+        private static async Task Ensure7za()
         {
             string? launcherDir = Path.GetDirectoryName(Environment.ProcessPath);
             if (launcherDir == null)
                 throw new InvalidOperationException("Could not determine launcher directory");
 
             string exePath = Path.Combine(launcherDir, "7za.exe");
-            if (File.Exists(exePath))
+
+            // Reuse a local copy only when it is byte-for-byte the binary we ship.
+            if (File.Exists(exePath) && await HasExpectedHashAsync(exePath))
                 return;
 
-            string[] fallbackUrls =
-            {
-                "https://fastdl.classiccounter.cc/7za.exe",
-                "https://ollumcc.github.io/7za.exe"
-            };
+            ExtractSevenZipLicense(launcherDir);
 
-            Exception? lastError = null;
-            foreach (var url in fallbackUrls)
+            string tempPath = exePath + ".tmp";
+            try
+            {
+                var assembly = typeof(DownloadManager).Assembly;
+                await using (var resource = assembly.GetManifestResourceStream("7za.exe")
+                    ?? throw new InvalidOperationException("Embedded 7za.exe was not found in the launcher build."))
+                await using (var file = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    await resource.CopyToAsync(file);
+                }
+
+                if (!await HasExpectedHashAsync(tempPath))
+                    throw new InvalidOperationException("The embedded 7za.exe failed its integrity check.");
+
+                File.Move(tempPath, exePath, overwrite: true);
+            }
+            finally
             {
                 try
                 {
-                    await _downloader.DownloadFileTaskAsync(url, exePath);
-                    if (File.Exists(exePath))
-                        return;
+                    if (File.Exists(tempPath))
+                        File.Delete(tempPath);
                 }
-                catch (Exception ex)
-                {
-                    lastError = ex;
-                }
+                catch { }
             }
+        }
 
-            throw new Exception($"Couldn't download 7za.exe{(lastError != null ? $": {lastError.Message}" : string.Empty)}");
+        private static async Task<bool> HasExpectedHashAsync(string path)
+        {
+            try
+            {
+                await using var stream = File.OpenRead(path);
+                byte[] hash = await System.Security.Cryptography.SHA256.HashDataAsync(stream);
+                return Convert.ToHexString(hash).Equals(SevenZipSha256, StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void ExtractSevenZipLicense(string directory)
+        {
+            try
+            {
+                string target = Path.Combine(directory, "7za-License.txt");
+                if (File.Exists(target))
+                    return;
+
+                using var resource = typeof(DownloadManager).Assembly.GetManifestResourceStream("7za-License.txt");
+                if (resource == null)
+                    return;
+
+                using var file = File.Create(target);
+                resource.CopyTo(file);
+            }
+            catch (Exception ex)
+            {
+                if (Debug.Enabled())
+                    Terminal.Debug($"Failed to write 7za license: {ex.Message}");
+            }
         }
 
         private static void Delete7zaExecutable()

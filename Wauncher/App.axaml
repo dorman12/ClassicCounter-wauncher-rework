@@ -29,8 +29,6 @@
             <SolidColorBrush x:Key="AppMainBackground">#B8080C14</SolidColorBrush>
             <!-- Cyan — primary glow/accent (replaces green) -->
             <SolidColorBrush x:Key="AppAccentGreen">#00C8FF</SolidColorBrush>
-            <SolidColorBrush x:Key="AppAccentGlowBrush">#9900C8FF</SolidColorBrush>
-            <x:Double x:Key="AppGlowOpacity">0.8</x:Double>
             <SolidColorBrush x:Key="AppTextColor">White</SolidColorBrush>
             <SolidColorBrush x:Key="AppPrimaryText">White</SolidColorBrush>
             <SolidColorBrush x:Key="AppMutedText">#99FFFFFF</SolidColorBrush>

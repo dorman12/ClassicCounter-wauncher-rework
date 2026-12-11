@@ -207,7 +207,7 @@ namespace Wauncher.ViewModels
             if (_updateService.IsInstalling || _updateService.IsUpdating || _updateService.IsCheckingUpdates)
                 return;
 
-            if (!_friendsService.HasEddiesAccount)
+            if (_friendsService.HasEddiesAccount == false)
             {
                 ConsoleManager.ShowError(
                     "You need an eddies.cc account to play ClassicCounter.\n\nVisit eddies.cc and login with Steam.");

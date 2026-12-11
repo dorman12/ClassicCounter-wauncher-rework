@@ -34,6 +34,24 @@ namespace Wauncher.Utils
             }
         }
 
+        /// <summary>
+        /// True while the exact game process this launcher started is still alive.
+        /// Unlike <see cref="IsRunning"/> (which matches any process named
+        /// "csgo"/"cc"), this is the reliable signal that the launched game has
+        /// exited, even if a stale process with the same name lingers.
+        /// </summary>
+        public static bool IsTrackedProcessRunning()
+        {
+            try
+            {
+                return _process != null && !_process.HasExited;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public static void QueueDeferredConnect(string ipPort)
         {
             _pendingConnectTarget = string.IsNullOrWhiteSpace(ipPort) ? null : ipPort.Trim();

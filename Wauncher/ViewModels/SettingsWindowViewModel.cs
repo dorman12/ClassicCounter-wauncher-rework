@@ -1,9 +1,16 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Wauncher.ViewModels
 {
     public partial class SettingsWindowViewModel : ViewModelBase
     {
+        /// <summary>
+        /// Serialises every read-modify-write of the shared settings file.
+        /// Multiple settings instances exist at once (settings panel, launch flow,
+        /// update checks), so without this lock concurrent saves could drop keys.
+        /// </summary>
+        private static readonly object _fileLock = new object();
+
         // ── Static events — fire whenever these settings change on ANY instance ──
         public static event Action<bool>?   DiscordRpcChanged;
         public static event Action<bool>?   DisableCarouselChanged;
@@ -155,9 +162,17 @@ namespace Wauncher.ViewModels
             try
             {
                 string path = SettingsPath();
-                if (!File.Exists(path)) { Save(); return; }
+                bool exists;
+                string[] fileLines;
+                lock (_fileLock)
+                {
+                    exists = File.Exists(path);
+                    fileLines = exists ? File.ReadAllLines(path) : Array.Empty<string>();
+                }
 
-                foreach (var line in File.ReadAllLines(path))
+                if (!exists) { Save(); return; }
+
+                foreach (var line in fileLines)
                 {
                     // Split only on the first "=" so values like "+set key=value" are preserved.
                     int eq = line.IndexOf('=');
@@ -225,60 +240,75 @@ namespace Wauncher.ViewModels
         {
             try
             {
-                var path = SettingsPath();
-                var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new System.Collections.Generic.List<string>();
-
-                // Remove only the standard setting keys, preserving color_/appearance_ entries
-                lines.RemoveAll(l =>
-                    l.StartsWith("DiscordRpc=") ||
-                    l.StartsWith("SkipUpdates=") ||
-                    l.StartsWith("DisableCarousel=") ||
-                    l.StartsWith("DisableHardwareAcceleration=") ||
-                    l.StartsWith("EnableGc=") ||
-                    l.StartsWith("CustomCarouselFolder=") ||
-                    l.StartsWith("GameDirectory=") ||
-                    l.StartsWith("MusicFolder=") ||
-                    l.StartsWith("MusicVolume=") ||
-                    l.StartsWith("MuteMusicOnStartup=") ||
-                    l.StartsWith("NoscopeSoundName=") ||
-                    l.StartsWith("Language=") ||
-                    l.StartsWith("AutoConfigEnabled=") ||
-                    l.StartsWith("AutoConfigCommands=") ||
-                    l.StartsWith("CustomFontEnabled=") ||
-                    l.StartsWith("CustomFontName=") ||
-                    l.StartsWith("CustomFontPath=") ||
-                    l.StartsWith("MenuBackgroundName=") ||
-                    l.StartsWith("LoadingBackgroundName=") ||
-                    l.StartsWith("LaunchOptions="));
-
-                lines.Add($"DiscordRpc={DiscordRpc.ToString().ToLower()}");
-                lines.Add($"SkipUpdates={SkipUpdates.ToString().ToLower()}");
-                lines.Add($"DisableCarousel={DisableCarousel.ToString().ToLower()}");
-                lines.Add($"DisableHardwareAcceleration={DisableHardwareAcceleration.ToString().ToLower()}");
-                lines.Add($"EnableGc={EnableGc.ToString().ToLower()}");
-                lines.Add($"LaunchOptions={LaunchOptions}");
-                lines.Add($"CustomCarouselFolder={CustomCarouselFolder}");
-                lines.Add($"GameDirectory={GameDirectory}");
-                lines.Add($"MusicFolder={MusicFolder}");
-                lines.Add($"MusicVolume={MusicVolume.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
-                lines.Add($"MuteMusicOnStartup={MuteMusicOnStartup.ToString().ToLower()}");
-                lines.Add($"NoscopeSoundName={NoscopeSoundName}");
-                lines.Add($"Language={Language}");
-                lines.Add($"AutoConfigEnabled={AutoConfigEnabled.ToString().ToLower()}");
-                if (!string.IsNullOrEmpty(AutoConfigCommands))
+                lock (_fileLock)
                 {
-                    var b64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(AutoConfigCommands));
-                    lines.Add($"AutoConfigCommands={b64}");
-                }
-                lines.Add($"CustomFontEnabled={CustomFontEnabled.ToString().ToLower()}");
-                lines.Add($"CustomFontName={CustomFontName}");
-                lines.Add($"CustomFontPath={CustomFontPath}");
-                lines.Add($"MenuBackgroundName={MenuBackgroundName}");
-                lines.Add($"LoadingBackgroundName={LoadingBackgroundName}");
+                    var path = SettingsPath();
+                    var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new System.Collections.Generic.List<string>();
 
-                File.WriteAllLines(path, lines);
+                    // Remove only the standard setting keys, preserving color_/appearance_ entries
+                    lines.RemoveAll(l =>
+                        l.StartsWith("DiscordRpc=") ||
+                        l.StartsWith("SkipUpdates=") ||
+                        l.StartsWith("DisableCarousel=") ||
+                        l.StartsWith("DisableHardwareAcceleration=") ||
+                        l.StartsWith("EnableGc=") ||
+                        l.StartsWith("CustomCarouselFolder=") ||
+                        l.StartsWith("GameDirectory=") ||
+                        l.StartsWith("MusicFolder=") ||
+                        l.StartsWith("MusicVolume=") ||
+                        l.StartsWith("MuteMusicOnStartup=") ||
+                        l.StartsWith("NoscopeSoundName=") ||
+                        l.StartsWith("Language=") ||
+                        l.StartsWith("AutoConfigEnabled=") ||
+                        l.StartsWith("AutoConfigCommands=") ||
+                        l.StartsWith("CustomFontEnabled=") ||
+                        l.StartsWith("CustomFontName=") ||
+                        l.StartsWith("CustomFontPath=") ||
+                        l.StartsWith("MenuBackgroundName=") ||
+                        l.StartsWith("LoadingBackgroundName=") ||
+                        l.StartsWith("LaunchOptions="));
+
+                    lines.Add($"DiscordRpc={DiscordRpc.ToString().ToLower()}");
+                    lines.Add($"SkipUpdates={SkipUpdates.ToString().ToLower()}");
+                    lines.Add($"DisableCarousel={DisableCarousel.ToString().ToLower()}");
+                    lines.Add($"DisableHardwareAcceleration={DisableHardwareAcceleration.ToString().ToLower()}");
+                    lines.Add($"EnableGc={EnableGc.ToString().ToLower()}");
+                    lines.Add($"LaunchOptions={LaunchOptions}");
+                    lines.Add($"CustomCarouselFolder={CustomCarouselFolder}");
+                    lines.Add($"GameDirectory={GameDirectory}");
+                    lines.Add($"MusicFolder={MusicFolder}");
+                    lines.Add($"MusicVolume={MusicVolume.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+                    lines.Add($"MuteMusicOnStartup={MuteMusicOnStartup.ToString().ToLower()}");
+                    lines.Add($"NoscopeSoundName={NoscopeSoundName}");
+                    lines.Add($"Language={Language}");
+                    lines.Add($"AutoConfigEnabled={AutoConfigEnabled.ToString().ToLower()}");
+                    if (!string.IsNullOrEmpty(AutoConfigCommands))
+                    {
+                        var b64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(AutoConfigCommands));
+                        lines.Add($"AutoConfigCommands={b64}");
+                    }
+                    lines.Add($"CustomFontEnabled={CustomFontEnabled.ToString().ToLower()}");
+                    lines.Add($"CustomFontName={CustomFontName}");
+                    lines.Add($"CustomFontPath={CustomFontPath}");
+                    lines.Add($"MenuBackgroundName={MenuBackgroundName}");
+                    lines.Add($"LoadingBackgroundName={LoadingBackgroundName}");
+
+                    WriteAllLinesAtomic(path, lines);
+                }
             }
             catch { }
+        }
+
+        /// <summary>
+        /// Writes to a temporary sibling file and then swaps it in, so a crash or a
+        /// concurrent reader never sees a half-written settings file.
+        /// Must be called while holding <see cref="_fileLock"/>.
+        /// </summary>
+        private static void WriteAllLinesAtomic(string path, IEnumerable<string> lines)
+        {
+            string tempPath = path + ".tmp";
+            File.WriteAllLines(tempPath, lines);
+            File.Move(tempPath, path, overwrite: true);
         }
 
         public static SettingsWindowViewModel LoadGlobal() => new();
@@ -308,36 +338,42 @@ namespace Wauncher.ViewModels
         {
             try
             {
-                var lines = File.ReadAllLines(SettingsPath()).ToList();
+                lock (_fileLock)
+                {
+                    string path = SettingsPath();
+                    var lines = File.Exists(path)
+                        ? File.ReadAllLines(path).ToList()
+                        : new System.Collections.Generic.List<string>();
 
-                // Remove existing color theme entries
-                lines.RemoveAll(l => l.StartsWith("appearance_") || l.StartsWith("color_"));
+                    // Remove existing color theme entries
+                    lines.RemoveAll(l => l.StartsWith("appearance_") || l.StartsWith("color_"));
 
-                // Add new color theme entries
-                lines.Add($"appearance_theme={theme.ThemeName}");
-                lines.Add($"color_accent_green={theme.AccentGreen}");
-                lines.Add($"color_accent_blue={theme.AccentBlue}");
-                lines.Add($"color_accent_red={theme.AccentRed}");
-                lines.Add($"color_accent_yellow={theme.AccentYellow}");
-                lines.Add($"color_accent_purple={theme.AccentPurple}");
-                lines.Add($"color_bg_main={theme.BgMain}");
-                lines.Add($"color_bg_panel={theme.BgPanel}");
-                lines.Add($"color_bg_input={theme.BgInput}");
-                lines.Add($"color_bg_rightpanel={theme.BgRightPanel}");
-                lines.Add($"color_text_primary={theme.TextPrimary}");
-                lines.Add($"color_text_secondary={theme.TextSecondary}");
-                lines.Add($"color_text_muted={theme.TextMuted}");
-                lines.Add($"color_text_body={theme.TextBody}");
-                lines.Add($"color_interactive_hover={theme.InteractiveHover}");
-                lines.Add($"color_interactive_pressed={theme.InteractivePressed}");
-                lines.Add($"color_interactive_disabled={theme.InteractiveDisabled}");
-                lines.Add($"color_divider_light={theme.DividerLight}");
-                lines.Add($"color_divider_medium={theme.DividerMedium}");
-                lines.Add($"color_link_text={theme.LinkText}");
-                lines.Add($"appearance_glass_opacity={theme.GlassOpacity.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
-                lines.Add($"appearance_glow_intensity={theme.GlowIntensity.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+                    // Add new color theme entries
+                    lines.Add($"appearance_theme={theme.ThemeName}");
+                    lines.Add($"color_accent_green={theme.AccentGreen}");
+                    lines.Add($"color_accent_blue={theme.AccentBlue}");
+                    lines.Add($"color_accent_red={theme.AccentRed}");
+                    lines.Add($"color_accent_yellow={theme.AccentYellow}");
+                    lines.Add($"color_accent_purple={theme.AccentPurple}");
+                    lines.Add($"color_bg_main={theme.BgMain}");
+                    lines.Add($"color_bg_panel={theme.BgPanel}");
+                    lines.Add($"color_bg_input={theme.BgInput}");
+                    lines.Add($"color_bg_rightpanel={theme.BgRightPanel}");
+                    lines.Add($"color_text_primary={theme.TextPrimary}");
+                    lines.Add($"color_text_secondary={theme.TextSecondary}");
+                    lines.Add($"color_text_muted={theme.TextMuted}");
+                    lines.Add($"color_text_body={theme.TextBody}");
+                    lines.Add($"color_interactive_hover={theme.InteractiveHover}");
+                    lines.Add($"color_interactive_pressed={theme.InteractivePressed}");
+                    lines.Add($"color_interactive_disabled={theme.InteractiveDisabled}");
+                    lines.Add($"color_divider_light={theme.DividerLight}");
+                    lines.Add($"color_divider_medium={theme.DividerMedium}");
+                    lines.Add($"color_link_text={theme.LinkText}");
+                    lines.Add($"appearance_glass_opacity={theme.GlassOpacity.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+                    lines.Add($"appearance_glow_intensity={theme.GlowIntensity.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
 
-                File.WriteAllLines(SettingsPath(), lines);
+                    WriteAllLinesAtomic(path, lines);
+                }
             }
             catch { }
         }
@@ -353,7 +389,7 @@ namespace Wauncher.ViewModels
             return Path.Combine(configDir, "custom_themes.json");
         }
 
-        public static List<ColorTheme> LoadCustomProfiles()
+        public static List<ColorTheme> LoadCustomProfiles(bool throwOnError = false)
         {
             try
             {
@@ -365,29 +401,32 @@ namespace Wauncher.ViewModels
                     if (list != null) return list;
                 }
             }
-            catch { }
+            catch when (!throwOnError) { }
             return new List<ColorTheme>();
         }
 
         public static void SaveCustomProfiles(List<ColorTheme> profiles)
         {
-            try
-            {
-                var file = ThemesProfilesPath();
-                var json = Newtonsoft.Json.JsonConvert.SerializeObject(profiles, Newtonsoft.Json.Formatting.Indented);
-                File.WriteAllText(file, json);
-            }
-            catch { }
+            var file = ThemesProfilesPath();
+            var json = Newtonsoft.Json.JsonConvert.SerializeObject(profiles, Newtonsoft.Json.Formatting.Indented);
+            lock (_fileLock)
+                WriteAllLinesAtomic(file, new[] { json });
         }
+
+
         public ColorTheme? LoadColorTheme()
         {
             try
             {
                 string path = SettingsPath();
-                if (!File.Exists(path)) return null;
+                string[] lines;
+                lock (_fileLock)
+                {
+                    if (!File.Exists(path)) return null;
+                    lines = File.ReadAllLines(path);
+                }
 
                 var theme = new ColorTheme();
-                var lines = File.ReadAllLines(path);
 
                 foreach (var line in lines)
                 {

@@ -7,8 +7,10 @@ namespace Wauncher.Services
 {
     public class LocalizationService
     {
-        private static LocalizationService? _instance;
-        public static LocalizationService Instance => _instance ??= new LocalizationService();
+        private static readonly Lazy<LocalizationService> _instance = new(
+            () => new LocalizationService(),
+            System.Threading.LazyThreadSafetyMode.ExecutionAndPublication);
+        public static LocalizationService Instance => _instance.Value;
 
         public static event Action<string>? LanguageChanged;
 
@@ -87,6 +89,8 @@ namespace Wauncher.Services
             ["SaveCurrentProfile"] = "Save Current as Profile:",
             ["ProfileNameWatermark"] = "Enter profile name (e.g. My Cyber Cyan)...",
             ["SaveProfileBtn"] = "+ Save Profile",
+            ["DeleteProfile"] = "Delete profile «{0}»",
+            ["ThemeProfilesWriteError"] = "Could not save changes to theme profiles.",
             ["AccentColorTitle"] = "ACCENT COLOR (BUTTONS & GLOW)",
             ["BgColorTitle"] = "BACKGROUND SHADE (BASE COLOR)",
             ["VisualColor"] = "Visual Color:",
@@ -145,6 +149,12 @@ namespace Wauncher.Services
             ["CustomFontSuccess"] = "✓ Font successfully installed into the game!",
             ["CustomFontResetSuccess"] = "✓ Font reset to original Stratum2.",
 
+            ["BackgroundCloseGame"] = "Close ClassicCounter before changing its background.",
+            ["BackgroundMissing"] = "The selected game folder does not contain {0}.",
+            ["BackgroundInvalidImage"] = "Could not read the selected image.",
+            ["BackgroundUnsupported"] = "Could not find a supported background image in {0}.",
+            ["BackgroundChooseImage"] = "Choose a background image",
+            ["BackgroundImageTypes"] = "Images",
             // Custom Game Backgrounds
             ["MenuBackgroundTitle"] = "Main Menu Background",
             ["MenuBackgroundSub"] = "Custom wallpaper for the main menu (background.swf)",
@@ -155,7 +165,16 @@ namespace Wauncher.Services
             ["MenuBackgroundSuccess"] = "✓ Main menu background updated successfully!",
             ["MenuBackgroundResetSuccess"] = "✓ Restored default main menu background.",
 
-            ["LoadingBackgroundTitle"] = "Loading Screen Background",
+            ["LoadingBackgroundTitle"] = "General Loading Screen Background",
+            ["MapBackgroundTitle"] = "Map Avatar",
+            ["FullMapBackgroundTitle"] = "Full-Screen Map Background",
+            ["FullMapBackgroundDefault"] = "Uses the general background",
+            ["FullMapBackgroundCustom"] = "Uses a map-specific background",
+            ["LoadingScreenUnsupported"] = "This version of the game's loading screen could not be edited.",
+            ["MapBackgroundSelect"] = "Select map",
+            ["MapBackgroundHelp"] = "Choose an installed map to change its loading image.",
+            ["MapBackgroundCustom"] = "Custom map image",
+            ["MapBackgroundDefault"] = "Standard map image",
             ["LoadingBackgroundSub"] = "Custom wallpaper for map loading (loading.swf)",
             ["ChooseLoadingBackgroundBtn"] = "Choose Art...",
             ["ResetLoadingBackgroundBtn"] = "Reset",
@@ -238,6 +257,8 @@ namespace Wauncher.Services
             ["SaveCurrentProfile"] = "Сохранить текущую как профиль:",
             ["ProfileNameWatermark"] = "Введите название (например, My Cyber Cyan)...",
             ["SaveProfileBtn"] = "+ Сохранить профиль",
+            ["DeleteProfile"] = "Удалить профиль «{0}»",
+            ["ThemeProfilesWriteError"] = "Не удалось сохранить изменения профилей оформления.",
             ["AccentColorTitle"] = "АКЦЕНТНЫЙ ЦВЕТ (КНОПКИ И СВЕЧЕНИЕ)",
             ["BgColorTitle"] = "ОТТЕНОК ФОНА (БАЗОВЫЙ ЦВЕТ)",
             ["VisualColor"] = "Выбрать цвет:",
@@ -296,6 +317,12 @@ namespace Wauncher.Services
             ["CustomFontSuccess"] = "✓ Шрифт успешно установлен в игру!",
             ["CustomFontResetSuccess"] = "✓ Шрифт сброшен на стандартный (Stratum2).",
 
+            ["BackgroundCloseGame"] = "Закройте ClassicCounter перед изменением фона.",
+            ["BackgroundMissing"] = "В выбранной папке игры не найден файл {0}.",
+            ["BackgroundInvalidImage"] = "Не удалось прочитать выбранное изображение.",
+            ["BackgroundUnsupported"] = "В файле {0} не найдено поддерживаемое фоновое изображение.",
+            ["BackgroundChooseImage"] = "Выберите фоновое изображение",
+            ["BackgroundImageTypes"] = "Изображения",
             // Custom Game Backgrounds
             ["MenuBackgroundTitle"] = "Фон главного меню",
             ["MenuBackgroundSub"] = "Кастомный арт для главного меню игры (background.swf)",
@@ -306,7 +333,16 @@ namespace Wauncher.Services
             ["MenuBackgroundSuccess"] = "✓ Фон главного меню успешно обновлен!",
             ["MenuBackgroundResetSuccess"] = "✓ Восстановлен стандартный фон меню.",
 
-            ["LoadingBackgroundTitle"] = "Фон экрана загрузки",
+            ["LoadingBackgroundTitle"] = "Общий фон экрана загрузки",
+            ["MapBackgroundTitle"] = "Аватар для карты",
+            ["FullMapBackgroundTitle"] = "Индивидуальный фон карты",
+            ["FullMapBackgroundDefault"] = "Используется общий фон",
+            ["FullMapBackgroundCustom"] = "Установлен индивидуальный фон",
+            ["LoadingScreenUnsupported"] = "Не удалось изменить фон в этой версии экрана загрузки игры.",
+            ["MapBackgroundSelect"] = "Выбрать карту",
+            ["MapBackgroundHelp"] = "Выберите установленную карту.",
+            ["MapBackgroundCustom"] = "Установлено своё изображение",
+            ["MapBackgroundDefault"] = "Стандартное изображение карты",
             ["LoadingBackgroundSub"] = "Кастомный арт для экрана загрузки карты (loading.swf)",
             ["ChooseLoadingBackgroundBtn"] = "Выбрать арт...",
             ["ResetLoadingBackgroundBtn"] = "Сбросить",

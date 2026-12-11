@@ -1,7 +1,10 @@
-﻿using Avalonia.Controls;
+using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using System;
+using System.Linq;
+using Wauncher.Services;
+using Wauncher.Utils;
 using Wauncher.ViewModels;
 
 namespace Wauncher.Views.Controls
@@ -41,18 +44,16 @@ namespace Wauncher.Views.Controls
 
             container.Children.Clear();
 
-            foreach (var theme in _vm.AllThemes)
+            foreach (var (theme, isBuiltIn) in _vm.BuiltInThemes.Select(t => (t, true)).Concat(_vm.CustomProfiles.Select(t => (t, false))))
             {
                 var themeName = theme.ThemeName;
-                bool isBuiltIn = themeName is "Glass" or "Dark" or "Dark Blue" or "Dark Purple" or "Dark Green";
                 bool isActive = string.Equals(_vm.CurrentTheme.ThemeName, themeName, StringComparison.OrdinalIgnoreCase);
 
                 var btn = new Button
                 {
                     Classes = { "presetBtn" },
-                    Margin = new Avalonia.Thickness(0, 0, 8, 8),
-                    Content = isBuiltIn ? themeName : "★ " + themeName,
-                    Tag = themeName
+                    MinHeight = 36,
+                    Content = isBuiltIn ? themeName : "★ " + themeName
                 };
 
                 try
@@ -72,14 +73,56 @@ namespace Wauncher.Views.Controls
 
                 btn.Click += (s, e) =>
                 {
-                    _vm.SelectThemeByName(themeName);
+                    _vm.SelectTheme(theme);
                     RenderProfilesList();
                     UpdateUIFromCurrentTheme();
                 };
 
-                container.Children.Add(btn);
+                var profile = new StackPanel
+                {
+                    Orientation = Avalonia.Layout.Orientation.Horizontal,
+                    Margin = new Avalonia.Thickness(0, 0, 8, 8)
+                };
+                profile.Children.Add(btn);
+
+                if (!isBuiltIn)
+                {
+                    btn.CornerRadius = new Avalonia.CornerRadius(6, 0, 0, 6);
+                    var deleteButton = new Button
+                    {
+                        Classes = { "presetBtn", "deleteProfileBtn" },
+                        Content = "×",
+                        MinHeight = 36
+                    };
+                    string deleteLabel = string.Format(LocalizationService.Instance.Get("DeleteProfile"), themeName);
+                    ToolTip.SetTip(deleteButton, deleteLabel);
+                    Avalonia.Automation.AutomationProperties.SetName(deleteButton, deleteLabel);
+                    deleteButton.Click += (_, _) =>
+                    {
+                        try
+                        {
+                            _vm.DeleteCustomProfile(themeName);
+                            RenderProfilesList();
+                            UpdateUIFromCurrentTheme();
+                        }
+                        catch (Exception ex)
+                        {
+                            ShowProfileError(ex);
+                        }
+                    };
+                    profile.Children.Add(deleteButton);
+                }
+
+                container.Children.Add(profile);
             }
         }
+
+        private static void ShowProfileError(Exception exception)
+        {
+            ErrorLogger.LogError(nameof(AppearancePanel), exception, "Failed to write custom themes");
+            ConsoleManager.ShowError(LocalizationService.Instance.Get("ThemeProfilesWriteError"));
+        }
+
 
         private void UpdateUIFromCurrentTheme()
         {
@@ -191,12 +234,20 @@ namespace Wauncher.Views.Controls
             if (this.FindControl<TextBox>("ProfileNameInput") is TextBox nameInput)
             {
                 name = nameInput.Text ?? string.Empty;
-                nameInput.Text = string.Empty;
             }
 
-            _vm.SaveCurrentAsNewProfile(name);
-            RenderProfilesList();
-            UpdateUIFromCurrentTheme();
+            try
+            {
+                _vm.SaveCurrentAsNewProfile(name);
+                if (this.FindControl<TextBox>("ProfileNameInput") is TextBox input)
+                    input.Text = string.Empty;
+                RenderProfilesList();
+                UpdateUIFromCurrentTheme();
+            }
+            catch (Exception ex)
+            {
+                ShowProfileError(ex);
+            }
         }
 
         private void AccentColor_Click(object? sender, RoutedEventArgs e)

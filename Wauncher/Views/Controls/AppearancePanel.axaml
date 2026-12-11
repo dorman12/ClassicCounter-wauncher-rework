@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     x:Class="Wauncher.Views.Controls.AppearancePanel"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -45,6 +45,18 @@
         <Style Selector="Button.presetBtn:pointerover">
             <Setter Property="Background" Value="#30FFFFFF" />
             <Setter Property="BorderBrush" Value="{DynamicResource AppAccentGreen}" />
+        </Style>
+
+        <Style Selector="Button.deleteProfileBtn">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="0,6,6,0" />
+            <Setter Property="BorderThickness" Value="0,1,1,1" />
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+        <Style Selector="Button.deleteProfileBtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#A82020" />
+            <Setter Property="Foreground" Value="White" />
         </Style>
 
         <Style Selector="Button.colorChip">

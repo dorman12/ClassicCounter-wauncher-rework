@@ -1,8 +1,6 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.ComponentModel;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 
 namespace Wauncher.ViewModels
@@ -15,11 +13,9 @@ namespace Wauncher.ViewModels
         [ObservableProperty]
         private ColorTheme _currentTheme = ColorTheme.Glass();
 
-        [ObservableProperty]
-        private ObservableCollection<ColorTheme> _allThemes = new();
+        public IReadOnlyList<ColorTheme> BuiltInThemes { get; } = ColorTheme.GetPredefinedThemes().ToArray();
+        public IReadOnlyList<ColorTheme> CustomProfiles { get; private set; } = Array.Empty<ColorTheme>();
 
-        [ObservableProperty]
-        private string _newProfileName = string.Empty;
 
         public AppearanceWindowViewModel()
         {
@@ -27,64 +23,48 @@ namespace Wauncher.ViewModels
             LoadSavedTheme();
         }
 
-        public void ReloadThemes()
+        private void ReloadThemes() => CustomProfiles = SettingsWindowViewModel.LoadCustomProfiles();
+
+        public void SelectTheme(ColorTheme theme)
         {
-            AllThemes.Clear();
-
-            // Default Built-in Themes
-            foreach (var t in ColorTheme.GetPredefinedThemes())
-            {
-                AllThemes.Add(t);
-            }
-
-            // Custom Saved User Profiles
-            var custom = SettingsWindowViewModel.LoadCustomProfiles();
-            foreach (var c in custom)
-            {
-                AllThemes.Add(c);
-            }
-        }
-
-        public void SelectThemeByName(string name)
-        {
-            var match = AllThemes.FirstOrDefault(t => string.Equals(t.ThemeName, name, StringComparison.OrdinalIgnoreCase));
-            if (match != null)
-            {
-                CurrentTheme = new ColorTheme(match);
-                ApplyTheme();
-            }
+            CurrentTheme = new ColorTheme(theme);
+            ApplyTheme();
         }
 
         public void SaveCurrentAsNewProfile(string name)
         {
-            if (string.IsNullOrWhiteSpace(name))
-                name = "Profile " + (AllThemes.Count(t => t.ThemeName.StartsWith("Profile", StringComparison.OrdinalIgnoreCase)) + 1);
-
+            var custom = SettingsWindowViewModel.LoadCustomProfiles(throwOnError: true);
             name = name.Trim();
-            CurrentTheme.ThemeName = name;
+            if (name.Length == 0)
+            {
+                var usedNames = custom.Select(t => t.ThemeName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                int number = 1;
+                while (usedNames.Contains($"Profile {number}"))
+                    number++;
+                name = $"Profile {number}";
+            }
 
-            var custom = SettingsWindowViewModel.LoadCustomProfiles();
+            var profile = new ColorTheme(CurrentTheme) { ThemeName = name };
             custom.RemoveAll(t => string.Equals(t.ThemeName, name, StringComparison.OrdinalIgnoreCase));
-            custom.Add(new ColorTheme(CurrentTheme));
+            custom.Add(profile);
             SettingsWindowViewModel.SaveCustomProfiles(custom);
 
             ReloadThemes();
-            ApplyTheme();
+            SelectTheme(profile);
         }
 
         public void DeleteCustomProfile(string name)
         {
-            var custom = SettingsWindowViewModel.LoadCustomProfiles();
-            custom.RemoveAll(t => string.Equals(t.ThemeName, name, StringComparison.OrdinalIgnoreCase));
-            SettingsWindowViewModel.SaveCustomProfiles(custom);
+            var custom = SettingsWindowViewModel.LoadCustomProfiles(throwOnError: true);
+            if (custom.RemoveAll(t => string.Equals(t.ThemeName, name, StringComparison.OrdinalIgnoreCase)) == 0)
+                return;
 
+            SettingsWindowViewModel.SaveCustomProfiles(custom);
             ReloadThemes();
             if (string.Equals(CurrentTheme.ThemeName, name, StringComparison.OrdinalIgnoreCase))
-            {
-                CurrentTheme = new ColorTheme(ColorTheme.Glass());
-                ApplyTheme();
-            }
+                ResetToDefault();
         }
+
 
         public void ResetToDefault()
         {

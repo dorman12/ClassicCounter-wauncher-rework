@@ -1,4 +1,4 @@
-﻿<Window
+<Window
     x:Class="Wauncher.Views.MainWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -21,6 +21,8 @@
     Icon="/Assets/Wauncher.ico"
     SystemDecorations="None"
     TransparencyLevelHint="AcrylicBlur"
+    RenderOptions.TextRenderingMode="Antialias"
+    UseLayoutRounding="True"
     WindowStartupLocation="CenterScreen"
     Background="Transparent"
     mc:Ignorable="d">
@@ -93,9 +95,6 @@
         <Style Selector="Button.iconBtn">
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Background" Value="{DynamicResource AppIconBtnBg}" />
-            <Setter Property="Effect">
-                <DropShadowEffect BlurRadius="12" Color="#00C8FF" OffsetX="0" OffsetY="0" Opacity="0.35" />
-            </Setter>
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="Background" Duration="0:0:0.18" />
@@ -108,6 +107,8 @@
                         Height="{TemplateBinding Height}"
                         Background="{TemplateBinding Background}"
                         BorderBrush="{DynamicResource AppIconBtnBorder}"
+                        x:Name="IconButtonBorder"
+                        BoxShadow="{DynamicResource AppIconBoxShadow}"
                         BorderThickness="1"
                         CornerRadius="{TemplateBinding CornerRadius}">
                         <ContentPresenter
@@ -120,9 +121,9 @@
         </Style>
         <Style Selector="Button.iconBtn:pointerover">
             <Setter Property="Background" Value="{DynamicResource AppIconBtnHover}" />
-            <Setter Property="Effect">
-                <DropShadowEffect BlurRadius="20" Color="#00C8FF" OffsetX="0" OffsetY="0" Opacity="0.85" />
-            </Setter>
+        </Style>
+        <Style Selector="Button.iconBtn:pointerover /template/ Border#IconButtonBorder">
+            <Setter Property="BoxShadow" Value="{DynamicResource AppIconHoverBoxShadow}" />
         </Style>
         <Style Selector="Button.iconBtn:pressed">
             <Setter Property="Background" Value="{DynamicResource AppIconBtnPressed}" />
@@ -238,12 +239,14 @@
         </Style>
     </Window.Styles>
 
-    <Grid Background="{DynamicResource AppMainBackground}">
+    <Grid Background="#D5080C14">
         <Grid.RowDefinitions>
             <RowDefinition Height="36" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+
+        <Border Grid.RowSpan="3" Background="{DynamicResource AppMainBackground}" IsHitTestVisible="False" />
 
         <!-- ── TITLE BAR ── -->
         <Grid Grid.Row="0" x:Name="TitleBar" Background="{DynamicResource AppTitleBarBrush}" PointerPressed="TitleBar_PointerPressed">
@@ -311,7 +314,7 @@
                     <Border Grid.Row="4" Background="#18FFFFFF" Padding="12,10">
                         <Button Classes="serverBtn" HorizontalAlignment="Stretch" Padding="10,8" Click="OpenCustomization_Click">
                             <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
-                                <Border x:Name="CustomizationBtnIconBorder" Grid.Column="0" Width="28" Height="28" CornerRadius="14" Background="{DynamicResource AppAccentGreen}" Margin="0,0,10,0" VerticalAlignment="Center">
+                                <Border BoxShadow="{DynamicResource AppCustomizationBoxShadow}" Grid.Column="0" Width="28" Height="28" CornerRadius="14" Background="{DynamicResource AppAccentGreen}" Margin="0,0,10,0" VerticalAlignment="Center">
                                     <Path Width="14" Height="14" Stretch="Uniform" Fill="White" HorizontalAlignment="Center" VerticalAlignment="Center"
                                           Data="M7,14c-1.66,0-3,1.34-3,3c0,1.31-1.16,2-2,2c0.92,1.22,2.49,2,4,2c2.21,0,4-1.79,4-4C10,15.34,8.66,14,7,14z M20.71,4.63l-1.34-1.34c-0.39-0.39-1.02-0.39-1.41,0L9,12.25L11.75,15l8.96-8.96C21.1,5.65,21.1,5.02,20.71,4.63z" />
                                 </Border>

@@ -42,7 +42,7 @@
   <ItemGroup>
     <Folder Include="Models\" />
     <!-- Embed all assets including carousel images and flags -->
-    <AvaloniaResource Include="Assets\**" Exclude="Assets\background.mp4;Assets\carousel_*.png;Assets\Music\**" />
+    <AvaloniaResource Include="Assets\**" Exclude="Assets\background.mp4;Assets\carousel_*.png;Assets\Music\**;Assets\7za.exe;Assets\7za-License.txt" />
     <None Update="Assets\Music\**">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <TargetPath>music\%(Filename)%(Extension)</TargetPath>
@@ -75,11 +75,23 @@
     <PackageReference Include="Gameloop.Vdf" Version="0.6.2" />
     <PackageReference Include="Refit" Version="8.0.0" />
     <PackageReference Include="Refit.Newtonsoft.Json" Version="8.0.0" />
-    <PackageReference Include="SharpCompress" Version="0.47.0" />
+    <PackageReference Include="SharpCompress" Version="0.48.1" />
     <PackageReference Include="Spectre.Console" Version="0.49.1" />
     <PackageReference Include="Svg.Controls.Skia.Avalonia" Version="11.3.0.4" />
-    <PackageReference Include="LibVLCSharp.Avalonia" Version="3.9.2" />
-    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.21" />
+    <!-- Transitive dependency fixes: Gameloop.Vdf 0.6.2 pulls NETStandard.Library 1.6.1
+         (System.Net.Http 4.3.0 / System.Text.RegularExpressions 4.3.0 advisories) and
+         Avalonia.FreeDesktop pulls the vulnerable Tmds.DBus.Protocol 0.21.2.
+         On .NET 8 the framework assemblies win at runtime, these only clear the audit. -->
+    <PackageReference Include="System.Net.Http" Version="4.3.4" />
+    <PackageReference Include="System.Text.RegularExpressions" Version="4.3.1" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.21.3" />
+    <!-- Shipped instead of downloading an unverified 7za.exe from third-party mirrors. -->
+    <EmbeddedResource Include="Assets\7za.exe">
+      <LogicalName>7za.exe</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Assets\7za-License.txt">
+      <LogicalName>7za-License.txt</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="steam_api.dll">
       <LogicalName>steam_api.dll</LogicalName>
     </EmbeddedResource>

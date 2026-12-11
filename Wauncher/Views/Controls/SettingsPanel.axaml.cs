@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -158,152 +158,192 @@ namespace Wauncher.Views.Controls
 
         private void UpdateBackgroundStatuses()
         {
-            try
-            {
-                CustomBackgroundService.EnsureMenuBackup();
-                CustomBackgroundService.EnsureLoadingBackup();
-
-                if (DataContext is SettingsWindowViewModel vm)
-                {
-                    vm.RefreshBackgroundDisplays();
-                    if (this.FindControl<TextBlock>("MenuBackgroundStatusText") is TextBlock menuText)
-                    {
-                        menuText.Text = vm.MenuBackgroundDisplay;
-                    }
-                    if (this.FindControl<TextBlock>("LoadingBackgroundStatusText") is TextBlock loadText)
-                    {
-                        loadText.Text = vm.LoadingBackgroundDisplay;
-                    }
-                }
-            }
-            catch { }
+            if (DataContext is SettingsWindowViewModel vm)
+                vm.RefreshBackgroundDisplays();
+            RefreshMapBackgroundStatus();
         }
 
-        private async void ChooseMenuBackgroundButton_Click(object? sender, RoutedEventArgs e)
+        private bool _changingBackground;
+
+        private async void ChooseMenuBackgroundButton_Click(object? sender, RoutedEventArgs e) =>
+            await ChangeBackgroundAsync(menu: true, reset: false);
+
+        private async void ChooseLoadingBackgroundButton_Click(object? sender, RoutedEventArgs e) =>
+            await ChangeBackgroundAsync(menu: false, reset: false);
+
+        private async void ResetMenuBackgroundButton_Click(object? sender, RoutedEventArgs e) =>
+            await ChangeBackgroundAsync(menu: true, reset: true);
+
+        private async void ResetLoadingBackgroundButton_Click(object? sender, RoutedEventArgs e) =>
+            await ChangeBackgroundAsync(menu: false, reset: true);
+
+        private async Task ChangeBackgroundAsync(bool menu, bool reset)
         {
+            if (_changingBackground || DataContext is not SettingsWindowViewModel vm)
+                return;
+
+            _changingBackground = true;
             try
             {
-                var topLevel = TopLevel.GetTopLevel(this);
-                if (topLevel?.StorageProvider == null) return;
-
-                var files = await topLevel.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+                string? imagePath = null;
+                if (!reset)
                 {
-                    Title = "Выберите фоновое изображение для меню игры",
-                    AllowMultiple = false,
-                    FileTypeFilter = new[]
-                    {
-                        new Avalonia.Platform.Storage.FilePickerFileType("Изображения (*.png, *.jpg, *.jpeg, *.webp, *.bmp)")
-                        {
-                            Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp" }
-                        }
-                    }
-                });
-
-                if (files.Count > 0)
-                {
-                    string path = files[0].Path.LocalPath;
-                    var result = CustomBackgroundService.InstallMenuBackground(path);
-                    if (result.Success)
-                    {
-                        if (DataContext is SettingsWindowViewModel vm)
-                        {
-                            vm.MenuBackgroundName = Path.GetFileName(path);
-                            vm.Save();
-                        }
-                        UpdateBackgroundStatuses();
-                    }
-                    else
-                    {
-                        ConsoleManager.ShowError(result.Message);
-                    }
+                    imagePath = await PickBackgroundImageAsync();
+                    if (imagePath == null)
+                        return;
                 }
+
+                var result = await Task.Run(() => reset
+                    ? (menu ? CustomBackgroundService.ResetMenuBackground() : CustomBackgroundService.ResetLoadingBackground())
+                    : (menu ? CustomBackgroundService.InstallMenuBackground(imagePath!) : CustomBackgroundService.InstallLoadingBackground(imagePath!)));
+                if (!result.Success)
+                {
+                    ConsoleManager.ShowError(result.Message);
+                    return;
+                }
+
+                string name = reset ? string.Empty : Path.GetFileName(imagePath!);
+                if (menu)
+                    vm.MenuBackgroundName = name;
+                else
+                    vm.LoadingBackgroundName = name;
+                vm.Save();
             }
             catch (Exception ex)
             {
-                ConsoleManager.ShowError($"Ошибка выбора фона: {ex.Message}");
+                ConsoleManager.ShowError(ex.Message);
             }
-        }
-
-        private void ResetMenuBackgroundButton_Click(object? sender, RoutedEventArgs e)
-        {
-            try
+            finally
             {
-                var res = CustomBackgroundService.ResetMenuBackground();
-                if (DataContext is SettingsWindowViewModel vm)
-                {
-                    vm.MenuBackgroundName = string.Empty;
-                    vm.Save();
-                }
+                _changingBackground = false;
                 UpdateBackgroundStatuses();
             }
-            catch (Exception ex)
-            {
-                ConsoleManager.ShowError($"Ошибка сброса фона: {ex.Message}");
-            }
         }
 
-        private async void ChooseLoadingBackgroundButton_Click(object? sender, RoutedEventArgs e)
+
+        private async Task<string?> PickBackgroundImageAsync()
         {
-            try
+            var provider = TopLevel.GetTopLevel(this)?.StorageProvider;
+            if (provider == null)
+                return null;
+
+            var localization = LocalizationService.Instance;
+            var files = await provider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
             {
-                var topLevel = TopLevel.GetTopLevel(this);
-                if (topLevel?.StorageProvider == null) return;
-
-                var files = await topLevel.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+                Title = localization.Get("BackgroundChooseImage"),
+                AllowMultiple = false,
+                FileTypeFilter = new[]
                 {
-                    Title = "Выберите фоновое изображение для экрана загрузки",
-                    AllowMultiple = false,
-                    FileTypeFilter = new[]
+                    new Avalonia.Platform.Storage.FilePickerFileType(localization.Get("BackgroundImageTypes"))
                     {
-                        new Avalonia.Platform.Storage.FilePickerFileType("Изображения (*.png, *.jpg, *.jpeg, *.webp, *.bmp)")
-                        {
-                            Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp" }
-                        }
-                    }
-                });
-
-                if (files.Count > 0)
-                {
-                    string path = files[0].Path.LocalPath;
-                    var result = CustomBackgroundService.InstallLoadingBackground(path);
-                    if (result.Success)
-                    {
-                        if (DataContext is SettingsWindowViewModel vm)
-                        {
-                            vm.LoadingBackgroundName = Path.GetFileName(path);
-                            vm.Save();
-                        }
-                        UpdateBackgroundStatuses();
-                    }
-                    else
-                    {
-                        ConsoleManager.ShowError(result.Message);
+                        Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp" }
                     }
                 }
+            });
+            return files.Count > 0 ? files[0].Path.LocalPath : null;
+        }
+
+        private void RefreshMapBackgroundList()
+        {
+            string[] installed;
+            try
+            {
+                installed = CustomBackgroundService.GetInstalledMaps();
             }
             catch (Exception ex)
             {
-                ConsoleManager.ShowError($"Ошибка выбора фона: {ex.Message}");
+                ErrorLogger.LogError(nameof(RefreshMapBackgroundList), ex, "Could not enumerate installed maps");
+                installed = Array.Empty<string>();
+            }
+
+            foreach (var selector in new[] { MapBackgroundSelector, FullMapBackgroundSelector })
+            {
+                string? previous = selector.SelectedItem as string;
+                selector.ItemsSource = installed;
+                selector.SelectedItem = previous;
+            }
+
+            RefreshMapBackgroundStatus();
+        }
+
+        private void RefreshMapBackgroundStatus()
+        {
+            Update(MapBackgroundSelector, MapBackgroundStatus, ChooseMapBackgroundButton, ResetMapBackgroundButton, fullScreen: false);
+            Update(FullMapBackgroundSelector, FullMapBackgroundStatus, ChooseFullMapBackgroundButton, ResetFullMapBackgroundButton, fullScreen: true);
+
+            void Update(ComboBox selector, TextBlock status, Button choose, Button reset, bool fullScreen)
+            {
+                if (selector == null || status == null || choose == null || reset == null)
+                    return;
+
+                string? selected = selector.SelectedItem as string;
+                bool custom = false;
+                if (selected != null)
+                {
+                    try
+                    {
+                        custom = fullScreen
+                            ? CustomBackgroundService.HasFullMapBackground(selected)
+                            : CustomBackgroundService.HasMapBackground(selected);
+                    }
+                    catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+                    {
+                        ErrorLogger.LogError(nameof(RefreshMapBackgroundStatus), ex, selected);
+                    }
+                }
+
+                choose.IsEnabled = selected != null && !_changingBackground;
+                reset.IsEnabled = custom && !_changingBackground;
+                string prefix = fullScreen ? "FullMapBackground" : "MapBackground";
+                string key = selected == null ? "MapBackgroundHelp" : prefix + (custom ? "Custom" : "Default");
+                status.Text = LocalizationService.Instance.Get(key);
             }
         }
 
-        private void ResetLoadingBackgroundButton_Click(object? sender, RoutedEventArgs e)
+        private void MapBackgroundSelector_SelectionChanged(object? sender, SelectionChangedEventArgs e) =>
+            RefreshMapBackgroundStatus();
+
+        private async void ChooseMapBackgroundButton_Click(object? sender, RoutedEventArgs e) =>
+            await ChangeMapBackgroundAsync(MapBackgroundSelector, CustomBackgroundService.ChangeMapBackground, reset: false);
+
+        private async void ResetMapBackgroundButton_Click(object? sender, RoutedEventArgs e) =>
+            await ChangeMapBackgroundAsync(MapBackgroundSelector, CustomBackgroundService.ChangeMapBackground, reset: true);
+
+        private async void ChooseFullMapBackgroundButton_Click(object? sender, RoutedEventArgs e) =>
+            await ChangeMapBackgroundAsync(FullMapBackgroundSelector, CustomBackgroundService.ChangeFullMapBackground, reset: false);
+
+        private async void ResetFullMapBackgroundButton_Click(object? sender, RoutedEventArgs e) =>
+            await ChangeMapBackgroundAsync(FullMapBackgroundSelector, CustomBackgroundService.ChangeFullMapBackground, reset: true);
+
+        private async Task ChangeMapBackgroundAsync(ComboBox selector,
+            Func<string, string?, (bool Success, string Message)> change, bool reset)
         {
+            if (_changingBackground || selector.SelectedItem is not string mapName)
+                return;
+
+            _changingBackground = true;
+            RefreshMapBackgroundStatus();
             try
             {
-                var res = CustomBackgroundService.ResetLoadingBackground();
-                if (DataContext is SettingsWindowViewModel vm)
-                {
-                    vm.LoadingBackgroundName = string.Empty;
-                    vm.Save();
-                }
-                UpdateBackgroundStatuses();
+                string? imagePath = reset ? null : await PickBackgroundImageAsync();
+                if (!reset && imagePath == null)
+                    return;
+
+                var result = await Task.Run(() => change(mapName, imagePath));
+                if (!result.Success)
+                    ConsoleManager.ShowError(result.Message);
             }
             catch (Exception ex)
             {
-                ConsoleManager.ShowError($"Ошибка сброса фона: {ex.Message}");
+                ConsoleManager.ShowError(ex.Message);
+            }
+            finally
+            {
+                _changingBackground = false;
+                RefreshMapBackgroundStatus();
             }
         }
+
 
         private void DisableHardwareAccelerationToggle_Changed(object? sender, RoutedEventArgs e)
         {
@@ -499,6 +539,8 @@ namespace Wauncher.Views.Controls
 
         private void UpdateGameDirectoryStatus()
         {
+            RefreshMapBackgroundList();
+            UpdateBackgroundStatuses();
             try
             {
                 var currentDir = Wauncher.Services.GamePathService.GetGameDirectory();

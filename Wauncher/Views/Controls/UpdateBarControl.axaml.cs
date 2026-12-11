@@ -1,4 +1,4 @@
-﻿using Avalonia.Controls;
+using Avalonia.Controls;
 using Avalonia.Interactivity;
 using System.Diagnostics;
 using System.IO;
@@ -14,64 +14,6 @@ namespace Wauncher.Views.Controls
         {
             InitializeComponent();
             InitializeMusicPlayerEvents();
-            AppearanceWindowViewModel.ColorThemeChanged += (s, theme) => ApplyThemeGlow(theme);
-            if (AppearanceWindowViewModel.CurrentActiveTheme != null)
-                ApplyThemeGlow(AppearanceWindowViewModel.CurrentActiveTheme);
-        }
-
-        public void ApplyThemeGlow(ColorTheme theme)
-        {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                try
-                {
-                    var accent = Avalonia.Media.Color.Parse(theme.AccentGreen);
-                    var glow = Math.Clamp(theme.GlowIntensity, 0.0, 1.0);
-
-                    var launchBorder = this.FindControl<Border>("LaunchButtonGlow");
-                    if (launchBorder != null)
-                    {
-                        if (glow <= 0.01)
-                        {
-                            launchBorder.BoxShadow = new Avalonia.Media.BoxShadows();
-                        }
-                        else
-                        {
-                            byte a = (byte)Math.Clamp((int)(glow * 220), 15, 255);
-                            int blur = (int)(glow * 28) + 4;
-                            int spread = (int)(glow * 7) + 1;
-                            launchBorder.BoxShadow = new Avalonia.Media.BoxShadows(new Avalonia.Media.BoxShadow
-                            {
-                                Blur = blur,
-                                Spread = spread,
-                                Color = Avalonia.Media.Color.FromArgb(a, accent.R, accent.G, accent.B)
-                            });
-                        }
-                    }
-
-                    var bottomBorder = this.FindControl<Border>("BottomBarBorder");
-                    if (bottomBorder != null)
-                    {
-                        if (glow <= 0.01)
-                        {
-                            bottomBorder.BoxShadow = new Avalonia.Media.BoxShadows();
-                        }
-                        else
-                        {
-                            byte a = (byte)Math.Clamp((int)(glow * 140), 10, 255);
-                            int blur = (int)(glow * 24) + 4;
-                            bottomBorder.BoxShadow = new Avalonia.Media.BoxShadows(new Avalonia.Media.BoxShadow
-                            {
-                                OffsetY = -4,
-                                Blur = blur,
-                                Spread = 0,
-                                Color = Avalonia.Media.Color.FromArgb(a, accent.R, accent.G, accent.B)
-                            });
-                        }
-                    }
-                }
-                catch { }
-            });
         }
 
         private void Button_Info(object? sender, RoutedEventArgs e)

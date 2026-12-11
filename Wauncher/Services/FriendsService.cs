@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -16,15 +17,26 @@ namespace Wauncher.Services
     public class FriendsService : IFriendsService, INotifyPropertyChanged
     {
         private const string DefaultAvatarUrl = "https://avatars.githubusercontent.com/u/75831703?v=4";
+        private const int BaseRefreshIntervalSeconds = 30;
+        private const int MaxRefreshIntervalSeconds = 300;
         private readonly IServerService _serverService;
         private DispatcherTimer? _friendsTimer;
         private int _friendsRefreshInProgress;
+        private int _consecutiveFailures;
         private string _lastRenderedFriendsSignature = string.Empty;
         private string _lastKnownSteamId2 = string.Empty;
         private bool _started;
 
         public bool IsOfflineMode => Utils.Services.IsOfflineMode;
-        public bool HasEddiesAccount { get; private set; } = true;
+
+        /// <summary>
+        /// null = not checked yet or the check failed for a transient reason (network).
+        /// false = the profile API definitively answered that no eddies.cc account exists.
+        /// true  = the account was loaded successfully.
+        /// Launch only blocks on an explicit false, so a flaky connection can't lock
+        /// a legitimately whitelisted player out of the game.
+        /// </summary>
+        public bool? HasEddiesAccount { get; private set; }
 
         public ObservableCollection<FriendInfo> Friends { get; } = new();
 
@@ -121,7 +133,7 @@ namespace Wauncher.Services
 
             _started = true;
             _ = RefreshFriendsSafeAsync();
-            _friendsTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+            _friendsTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(BaseRefreshIntervalSeconds) };
             _friendsTimer.Tick += async (_, _) => await RefreshFriendsSafeAsync();
             _friendsTimer.Start();
         }
@@ -138,6 +150,8 @@ namespace Wauncher.Services
                 var self = Api.ParseSelfInfoPayload(rawSelfJson);
                 if (self == null)
                     return;
+
+                HasEddiesAccount = true;
 
                 Dispatcher.UIThread.Post(() =>
                 {
@@ -163,6 +177,8 @@ namespace Wauncher.Services
             {
                 if (IsOfflineMode)
                 {
+                    OnFriendsRefreshSucceeded();
+
                     var steamIdForCache = !string.IsNullOrWhiteSpace(_lastKnownSteamId2)
                         ? _lastKnownSteamId2
                         : (Steam.recentSteamID2 ?? string.Empty);
@@ -214,6 +230,7 @@ namespace Wauncher.Services
                     .ToList();
 
                 await FriendsCache.SaveAsync(steamId, apiFriends);
+                OnFriendsRefreshSucceeded();
 
                 Dispatcher.UIThread.Post(() =>
                 {
@@ -236,7 +253,7 @@ namespace Wauncher.Services
             }
             catch (Exception ex)
             {
-                ErrorLogger.LogError("FriendsService.RefreshFriendsAsync", ex, "Failed to refresh friends");
+                OnFriendsRefreshFailed(ex);
                 if (TryShowCachedFriends(Steam.recentSteamID2 ?? string.Empty, forceOfflineStatus: true))
                     return;
 
@@ -395,6 +412,50 @@ namespace Wauncher.Services
 
             var match = _inGameRegex.Match(status);
             return match.Success ? match.Groups["name"].Value.Trim() : string.Empty;
+        }
+
+        /// <summary>
+        /// Resets the polling backoff after a successful refresh and restores the
+        /// normal 30-second cadence.
+        /// </summary>
+        private void OnFriendsRefreshSucceeded()
+        {
+            if (_consecutiveFailures == 0)
+                return;
+
+            _consecutiveFailures = 0;
+            SetRefreshInterval(BaseRefreshIntervalSeconds);
+        }
+
+        /// <summary>
+        /// Exponential backoff (30s → 60s → 120s → 240s → 300s max) so an unreachable
+        /// friends API doesn't generate a timed-out request every 30 seconds.
+        /// </summary>
+        private void OnFriendsRefreshFailed(Exception ex)
+        {
+            _consecutiveFailures = Math.Min(_consecutiveFailures + 1, 8);
+
+            int seconds = (int)Math.Min(
+                BaseRefreshIntervalSeconds * Math.Pow(2, _consecutiveFailures - 1),
+                MaxRefreshIntervalSeconds);
+            SetRefreshInterval(seconds);
+
+            // A timeout is expected when the API is slow/unreachable; log the first
+            // failure of a streak only, otherwise the log fills with identical entries.
+            bool isTransient = ex is TaskCanceledException or OperationCanceledException or HttpRequestException;
+            if (isTransient && _consecutiveFailures > 1)
+                return;
+
+            ErrorLogger.LogError("FriendsService.RefreshFriendsAsync", ex, "Failed to refresh friends");
+        }
+
+        private void SetRefreshInterval(int seconds)
+        {
+            var timer = _friendsTimer;
+            if (timer == null)
+                return;
+
+            Dispatcher.UIThread.Post(() => timer.Interval = TimeSpan.FromSeconds(seconds));
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;

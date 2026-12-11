@@ -68,47 +68,31 @@ namespace Wauncher
                 Resources["AppAccentGreen"] = accentBrush;
 
                 var glow = Math.Clamp(theme.GlowIntensity, 0.0, 1.0);
-                byte glowAlphaHigh = (byte)Math.Clamp((int)(glow * 220), 0, 255);
-                byte glowAlphaMed = (byte)Math.Clamp((int)(glow * 140), 0, 255);
-                byte glowAlphaLow = (byte)Math.Clamp((int)(glow * 70), 0, 255);
+                Avalonia.Media.Color GlowColor(double alpha) =>
+                    Avalonia.Media.Color.FromArgb((byte)Math.Round(glow * alpha), parsedAccent.R, parsedAccent.G, parsedAccent.B);
 
-                var glowColorHigh = Avalonia.Media.Color.FromArgb(glowAlphaHigh, parsedAccent.R, parsedAccent.G, parsedAccent.B);
-                var glowColorMed = Avalonia.Media.Color.FromArgb(glowAlphaMed, parsedAccent.R, parsedAccent.G, parsedAccent.B);
-                var glowColorLow = Avalonia.Media.Color.FromArgb(glowAlphaLow, parsedAccent.R, parsedAccent.G, parsedAccent.B);
+                Avalonia.Media.BoxShadows Shadow(double alpha, double blur, double spread = 0, double offsetY = 0) =>
+                    glow <= 0
+                        ? default
+                        : new Avalonia.Media.BoxShadows(new Avalonia.Media.BoxShadow
+                        {
+                            Color = GlowColor(alpha),
+                            Blur = blur,
+                            Spread = spread,
+                            OffsetY = offsetY
+                        });
 
-                Resources["AppAccentGlowBrush"] = new Avalonia.Media.SolidColorBrush(glowColorHigh);
-                Resources["AppGlowOpacity"] = glow;
                 Resources["AppLinkText"] = accentBrush;
+                Resources["AppLaunchBoxShadow"] = Shadow(220, 4 + 28 * glow, 1 + 7 * glow);
+                Resources["AppBottomBarBoxShadow"] = Shadow(140, 4 + 24 * glow, offsetY: -4);
+                Resources["AppTitleLineBoxShadow"] = Shadow(180, 2 + 14 * glow);
+                Resources["AppCustomizationBoxShadow"] = Shadow(170, 2 + 14 * glow, 1);
+                Resources["AppIconBoxShadow"] = Shadow(100, 4 + 12 * glow);
+                Resources["AppIconHoverBoxShadow"] = Shadow(225, 6 + 20 * glow, 2 * glow);
+                Resources["AppInputFocusBoxShadow"] = Shadow(100, 3 + 10 * glow);
+                Resources["AppInputFocusBorder"] = new Avalonia.Media.SolidColorBrush(
+                    Avalonia.Media.Color.FromArgb(110, parsedAccent.R, parsedAccent.G, parsedAccent.B));
 
-                int launchBlur = (int)(glow * 28) + 4;
-                int launchSpread = (int)(glow * 7) + 1;
-                Resources["AppLaunchBoxShadow"] = glow > 0.01
-                    ? new Avalonia.Media.BoxShadows(new Avalonia.Media.BoxShadow
-                    {
-                        Blur = launchBlur,
-                        Spread = launchSpread,
-                        Color = glowColorHigh
-                    })
-                    : new Avalonia.Media.BoxShadows();
-
-                Resources["AppBottomBarBoxShadow"] = glow > 0.01
-                    ? new Avalonia.Media.BoxShadows(new Avalonia.Media.BoxShadow
-                    {
-                        OffsetY = -4,
-                        Blur = (int)(glow * 22) + 2,
-                        Spread = 0,
-                        Color = glowColorMed
-                    })
-                    : new Avalonia.Media.BoxShadows();
-
-                Resources["AppTitleLineBoxShadow"] = glow > 0.01
-                    ? new Avalonia.Media.BoxShadows(new Avalonia.Media.BoxShadow
-                    {
-                        Blur = (int)(glow * 12) + 2,
-                        Spread = 0,
-                        Color = glowColorMed
-                    })
-                    : new Avalonia.Media.BoxShadows();
 
                 // Make slider knobs + filled track follow the accent color
                 Resources["SliderThumbBackground"] = accentBrush;
@@ -179,7 +163,9 @@ namespace Wauncher
                     {
                         ConsoleManager.ShowError(
                             "Steam is required to use Wauncher.\n\nPlease install Steam and relaunch.");
-                        desktop.Shutdown();
+                        // Shutting the lifetime down before the main loop starts makes
+                        // Avalonia throw "the Dispatcher shut down"; exit cleanly instead.
+                        Environment.Exit(0);
                         return;
                     }
 
@@ -187,7 +173,7 @@ namespace Wauncher
                     {
                         ConsoleManager.ShowError(
                             "Steam must be open before using Wauncher.\n\nPlease open Steam, then relaunch Wauncher.");
-                        desktop.Shutdown();
+                        Environment.Exit(0);
                         return;
                     }
 
@@ -195,7 +181,7 @@ namespace Wauncher
                     {
                         ConsoleManager.ShowError(
                             "ClassicCounter is already running.\n\nPlease close the game before opening Wauncher again.");
-                        desktop.Shutdown();
+                        Environment.Exit(0);
                         return;
                     }
 
@@ -204,7 +190,7 @@ namespace Wauncher
                     {
                         ConsoleManager.ShowError(
                             "Steam is open, but no logged-in Steam account was detected.\n\nPlease sign in to Steam and relaunch Wauncher.");
-                        desktop.Shutdown();
+                        Environment.Exit(0);
                         return;
                     }
                 }
@@ -212,7 +198,7 @@ namespace Wauncher
                 {
                     ErrorLogger.LogError("App.OnFrameworkInitializationCompleted", ex, "Application startup validation failed");
                     ConsoleManager.ShowError($"Startup error: {ex.Message}");
-                    desktop.Shutdown();
+                    Environment.Exit(1);
                     return;
                 }
 
@@ -220,7 +206,9 @@ namespace Wauncher
                 // custom colors persist across sessions without a flash of defaults.
                 ApplySavedThemeAtStartup();
 
-                desktop.MainWindow = new MainWindow();
+                var mainWindow = new MainWindow();
+                desktop.MainWindow = mainWindow;
+                StartSingleInstanceListener(mainWindow);
 
                 // Initialize Discord in background
                 _ = Task.Run(() =>
@@ -239,6 +227,46 @@ namespace Wauncher
             }
 
             base.OnFrameworkInitializationCompleted();
+        }
+
+        /// <summary>
+        /// If the launcher is already running (for example it hid itself while a
+        /// game was launched), a second launch signals this instance so the
+        /// existing window is brought back instead of silently doing nothing.
+        /// </summary>
+        private static void StartSingleInstanceListener(MainWindow mainWindow)
+        {
+            var handle = Program.ProgramStarted;
+            if (handle == null)
+                return;
+
+            var thread = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    while (handle.WaitOne())
+                    {
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            try
+                            {
+                                if (!mainWindow.IsVisible)
+                                    mainWindow.Show();
+                                if (mainWindow.WindowState == WindowState.Minimized)
+                                    mainWindow.WindowState = WindowState.Normal;
+                                mainWindow.Activate();
+                            }
+                            catch { }
+                        });
+                    }
+                }
+                catch { }
+            })
+            {
+                IsBackground = true,
+                Name = "WauncherSingleInstanceListener"
+            };
+            thread.Start();
         }
 
         private static bool IsSteamRunning()
